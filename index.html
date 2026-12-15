@@ -1629,7 +1629,7 @@
     {
       label: '✈ C-119 (2 thân — Khu A1/MT)',
       isC119: true,
-      x0: 680, y0: 445, x1: -90, y1: 505, alt: 136, dur: 14.0, off: 0.42,
+      x0: 680, y0: 445, x1: -90, y1: 505, alt: 106, dur: 14.0, off: 0.42,
       welcomeWin: [19.5, 32.5],
       aaX: 495, aaY: 385, // Trận địa phòng không sườn Đông
       drops: [
@@ -2727,7 +2727,7 @@
       const airLabelBoxes = [];
       const dropDur = 7.4; // seconds for a parachute to descend from drop altitude to valley floor
 
-      // Helper to draw 3D-projected Transport Aircraft (C-47 Dakota or twin-boom C-119 Flying Boxcar)
+      // Helper to draw realistic multi-part 3D-projected Transport Aircraft (C-47 Dakota or Twin-Boom C-119 Flying Boxcar)
       const drawFlyingPlane = (xMm, yMm, altMm, hdgX, hdgZ, isC119, labelTxt, pAlpha) => {
         const gY = getDisplayY(xMm, yMm, state.zScale);
         const wY = gY + altMm;
@@ -2735,98 +2735,178 @@
         const hLen = Math.hypot(hdgX, hdgZ) || 1;
         const fx = hdgX / hLen, fz = hdgZ / hLen;
         const rx = -fz, rz = fx;
-        const projL = (lx, ly, lz) => projectPoint(vpMat, cx + fx * lx + rx * lz, wY + ly, cz + fz * lx + rz * lz, vx, vy, vw, vh);
+        // Subtle natural flight bank/sway + realistic ~26mm wingspan scale
+        const bank = Math.sin(timeSec * 0.9 + (isC119 ? 1.8 : 0.4)) * 0.09;
+        const cosB = Math.cos(bank), sinB = Math.sin(bank);
+        const projL = (lx, ly, lz) => {
+          const ry = ly * cosB - lz * sinB;
+          const rzz = ly * sinB + lz * cosB;
+          return projectPoint(vpMat, cx + fx * lx + rx * rzz, wY + ry, cz + fz * lx + rz * rzz, vx, vy, vw, vh);
+        };
+        const poly = (pts, fill, stroke, lw = 0.9) => {
+          if (pts.some(p => !p)) return false;
+          hudCtx.beginPath();
+          hudCtx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) hudCtx.lineTo(pts[i].x, pts[i].y);
+          hudCtx.closePath();
+          if (fill) { hudCtx.fillStyle = fill; hudCtx.fill(); }
+          if (stroke) { hudCtx.strokeStyle = stroke; hudCtx.lineWidth = lw * sc; hudCtx.stroke(); }
+          return true;
+        };
 
         hudCtx.save();
         hudCtx.globalAlpha = pAlpha;
 
-        // Ground shadow on valley floor (when inside 600x1000 board)
+        // 1. Cross-shaped aircraft shadow cast onto the terrain below (when over the 600x1000 board)
         if (xMm >= 0 && xMm <= BOARD_W && yMm >= 0 && yMm <= BOARD_L) {
-          const pSh = projectPoint(vpMat, cx, gY + 1.5, cz, vx, vy, vw, vh);
-          if (pSh) {
-            hudCtx.fillStyle = 'rgba(2, 6, 14, 0.34)';
-            hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 18 * sc, 9 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+          const shL = (lx, lz) => projectPoint(vpMat, cx + fx * lx + rx * lz, gY + 1.2, cz + fz * lx + rz * lz, vx, vy, vw, vh);
+          poly([shL(17, 0), shL(4, -2.5), shL(-16, -1.5), shL(-16, 1.5), shL(4, 2.5)], 'rgba(2, 6, 14, 0.25)', null);
+          poly([shL(5, 0), shL(-1, -25), shL(-5, -25), shL(-4, 0), shL(-5, 25), shL(-1, 25)], 'rgba(2, 6, 14, 0.22)', null);
+        }
+
+        const pNose = projL(isC119 ? 15 : 21, 0.4, 0);
+        if (!pNose) { hudCtx.restore(); return; }
+
+        // 2. Faint engine exhaust / wingtip slipstream wisps trailing behind
+        for (const ez of [-8.2, 8.2]) {
+          const e0 = projL(-2, 0.5, ez), e1 = projL(-22, 0.2, ez);
+          if (e0 && e1) {
+            hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+            hudCtx.lineWidth = 1.6 * sc;
+            hudCtx.beginPath(); hudCtx.moveTo(e0.x, e0.y); hudCtx.lineTo(e1.x, e1.y); hudCtx.stroke();
           }
         }
 
-        const pNose = projL(16, 0, 0), pTail = projL(-16, 0.5, 0);
-        const pWL = projL(1, 0.5, -21), pWR = projL(1, 0.5, 21);
-        const pWLE = projL(-4, 0.5, -21), pWRE = projL(-4, 0.5, 21);
-        const pWRootF = projL(4, 0.5, 0), pWRootB = projL(-5, 0.5, 0);
-        if (!pNose || !pTail || !pWL || !pWR || !pWLE || !pWRE || !pWRootF || !pWRootB) { hudCtx.restore(); return; }
+        // 3. Lower fuselage shadow belly (gives 3D volume underneath wings)
+        if (!isC119) {
+          poly([projL(18, -1.3, 0), projL(10, -2.0, 2.1), projL(-16, -1.0, 1.1), projL(-19, 0.0, 0), projL(-16, -1.0, -1.1), projL(10, -2.0, -2.1)], '#475569', null);
+        }
 
-        // Main swept wings
-        hudCtx.fillStyle = '#cbd5e1';
-        hudCtx.strokeStyle = '#1e293b';
-        hudCtx.lineWidth = 1.2 * sc;
-        hudCtx.beginPath();
-        hudCtx.moveTo(pWRootF.x, pWRootF.y);
-        hudCtx.lineTo(pWL.x, pWL.y); hudCtx.lineTo(pWLE.x, pWLE.y);
-        hudCtx.lineTo(pWRootB.x, pWRootB.y);
-        hudCtx.lineTo(pWRE.x, pWRE.y); hudCtx.lineTo(pWR.x, pWR.y);
-        hudCtx.closePath();
-        hudCtx.fill(); hudCtx.stroke();
+        // 4. Swept Tapered Main Wings (Metallic Aluminum for C-47 / Olive-Metal for C-119) + Aileron Flap Band
+        const wYBase = isC119 ? 2.2 : 0.2; // High wing on C-119, low/mid wing on C-47!
+        const wSpan = isC119 ? 27.5 : 26.0;
+        const wTopCol = isC119 ? '#94a3b8' : '#dbe4ee';
+        const wFlapCol = isC119 ? '#64748b' : '#94a3b8';
+        poly([
+          projL(5.5, wYBase, 0), projL(2.2, wYBase + 0.6, -wSpan), projL(-1.8, wYBase + 0.6, -wSpan),
+          projL(-5.5, wYBase, 0), projL(-1.8, wYBase + 0.6, wSpan), projL(2.2, wYBase + 0.6, wSpan)
+        ], wTopCol, '#1e293b', 1.0);
+        // Darker trailing flap/aileron strip
+        poly([
+          projL(-3.2, wYBase + 0.1, -18), projL(-5.5, wYBase + 0.1, 0), projL(-3.2, wYBase + 0.1, 18),
+          projL(-1.8, wYBase + 0.3, 18), projL(-3.5, wYBase + 0.2, 0), projL(-1.8, wYBase + 0.3, -18)
+        ], wFlapCol, null);
 
-        // Twin tail booms for C-119 Flying Boxcar OR standard tailplane for C-47 Dakota
+        // 5. Horizontal Tailplane + Vertical Stabilizer(s) with French Tricolore Flash
         if (isC119) {
-          for (const zSign of [-6.5, 6.5]) {
-            const bF = projL(5, 0, zSign), bB = projL(-17, 1.5, zSign), bFin = projL(-16, 5.5, zSign);
-            if (bF && bB) {
-              hudCtx.strokeStyle = '#334155'; hudCtx.lineWidth = 2.6 * sc;
-              hudCtx.beginPath(); hudCtx.moveTo(bF.x, bF.y); hudCtx.lineTo(bB.x, bB.y); hudCtx.stroke();
-              if (bFin) {
-                hudCtx.strokeStyle = '#ef4444'; hudCtx.lineWidth = 1.8 * sc;
-                hudCtx.beginPath(); hudCtx.moveTo(bB.x, bB.y); hudCtx.lineTo(bFin.x, bFin.y); hudCtx.stroke();
-              }
+          // C-119 Flying Boxcar: Twin tapered booms + bridging horizontal tailplane + dual fins
+          for (const zSign of [-8.2, 8.2]) {
+            const zIn = zSign > 0 ? zSign - 1.0 : zSign + 1.0;
+            const zOut = zSign > 0 ? zSign + 1.0 : zSign - 1.0;
+            poly([projL(5, 1.5, zIn), projL(5, 1.5, zOut), projL(-19, 2.3, zSign + 0.45), projL(-19, 2.3, zSign - 0.45)], '#64748b', '#1e293b', 0.85);
+            // Vertical fin + Tricolore stripes (Blue | White | Red)
+            const f0 = projL(-14.5, 2.3, zSign), f1 = projL(-19.5, 2.3, zSign), f2 = projL(-19.2, 8.2, zSign), f3 = projL(-16.5, 8.2, zSign);
+            poly([f0, f1, f2, f3], '#cbd5e1', '#1e293b', 0.85);
+            poly([projL(-16.2, 3.0, zSign), projL(-17.3, 3.0, zSign), projL(-17.8, 7.6, zSign), projL(-16.9, 7.6, zSign)], '#2563eb', null);
+            poly([projL(-17.3, 3.0, zSign), projL(-18.3, 3.0, zSign), projL(-18.6, 7.6, zSign), projL(-17.8, 7.6, zSign)], '#f8fafc', null);
+            poly([projL(-18.3, 3.0, zSign), projL(-19.3, 3.0, zSign), projL(-19.2, 7.6, zSign), projL(-18.6, 7.6, zSign)], '#ef4444', null);
+          }
+          // Bridging horizontal tailplane between both booms
+          poly([projL(-15.8, 2.4, -8.4), projL(-19.4, 2.4, -8.4), projL(-19.4, 2.4, 8.4), projL(-15.8, 2.4, 8.4)], '#cbd5e1', '#1e293b', 0.9);
+        } else {
+          // C-47 Dakota: Tapered tailplane + iconic swept dorsal vertical fin with Tricolore
+          poly([
+            projL(-13.2, 1.1, 0), projL(-15.2, 1.2, -9.2), projL(-18.2, 1.2, -9.2),
+            projL(-19.2, 1.0, 0), projL(-18.2, 1.2, 9.2), projL(-15.2, 1.2, 9.2)
+          ], '#cbd5e1', '#1e293b', 0.95);
+          // Swept dorsal tail fin
+          poly([projL(-11.5, 1.4, 0), projL(-18.8, 1.2, 0), projL(-19.2, 8.0, 0), projL(-16.0, 8.2, 0)], '#cbd5e1', '#1e293b', 0.95);
+          // Authentic French Tricolore vertical rudder stripes
+          poly([projL(-15.6, 2.0, 0), projL(-16.8, 2.0, 0), projL(-17.1, 7.4, 0), projL(-16.2, 7.4, 0)], '#2563eb', null);
+          poly([projL(-16.8, 2.0, 0), projL(-17.8, 2.0, 0), projL(-18.1, 7.4, 0), projL(-17.1, 7.4, 0)], '#f8fafc', null);
+          poly([projL(-17.8, 2.0, 0), projL(-18.8, 2.0, 0), projL(-19.0, 7.4, 0), projL(-18.1, 7.4, 0)], '#ef4444', null);
+        }
+
+        // 6. Contoured 3D Fuselage Hull (Boxy Cargo Pod on C-119 vs Streamlined Cigar on C-47)
+        if (isC119) {
+          // Wide Boxcar cargo pod (olive-gray tactical finish + dark open rear cargo ramp!)
+          poly([
+            projL(15.2, 0.4, 0), projL(11.5, 1.3, -3.1), projL(-6.5, 1.3, -3.0), projL(-11.0, 0.8, -1.8),
+            projL(-11.0, 0.8, 1.8), projL(-6.5, 1.3, 3.0), projL(11.5, 1.3, 3.1)
+          ], '#6b7b5c', '#1e293b', 1.1);
+          // Upper dorsal highlight + rear clamshell cargo bay shadow
+          poly([projL(11.5, 2.1, -1.6), projL(-7.0, 2.1, -1.5), projL(-7.0, 2.1, 1.5), projL(11.5, 2.1, 1.6)], '#9ca3af', null);
+          poly([projL(-7.2, 0.9, -2.0), projL(-11.2, 0.8, -1.6), projL(-11.2, 0.8, 1.6), projL(-7.2, 0.9, 2.0)], '#0f172a', null);
+          // Cockpit dome & panoramic windscreen
+          poly([projL(14.5, 1.5, 0), projL(12.2, 2.2, -1.7), projL(10.5, 2.2, -1.7), projL(10.5, 2.2, 1.7), projL(12.2, 2.2, 1.7)], '#0f172a', '#38bdf8', 0.7);
+        } else {
+          // Streamlined C-47 Dakota fuselage + cheatline stripe + anti-glare nose + cockpit glass
+          poly([
+            projL(21.0, 0.4, 0), projL(16.0, 0.9, -2.1), projL(8.0, 1.1, -2.4), projL(-6.0, 1.0, -2.0),
+            projL(-19.2, 1.0, -0.7), projL(-19.2, 1.0, 0.7), projL(-6.0, 1.0, 2.0), projL(8.0, 1.1, 2.4), projL(16.0, 0.9, 2.1)
+          ], '#e2e8f0', '#1e293b', 1.05);
+          // Upper sunlit fuselage spine & anti-glare olive nose top
+          poly([projL(16.0, 1.6, 0), projL(10.0, 1.8, -1.1), projL(-15.0, 1.5, -0.6), projL(-15.0, 1.5, 0.6), projL(10.0, 1.8, 1.1)], '#f8fafc', null);
+          poly([projL(20.6, 0.8, 0), projL(15.2, 1.5, -1.2), projL(15.2, 1.5, 1.2)], '#3f4f36', null);
+          // Dark blue French military cheatline along cabin sides + cabin windows
+          const lS0 = projL(11, 1.0, -2.2), lS1 = projL(-15, 1.1, -1.0);
+          const rS0 = projL(11, 1.0, 2.2), rS1 = projL(-15, 1.1, 1.0);
+          if (lS0 && lS1) { hudCtx.strokeStyle = '#1e3a8a'; hudCtx.lineWidth = 1.2 * sc; hudCtx.beginPath(); hudCtx.moveTo(lS0.x, lS0.y); hudCtx.lineTo(lS1.x, lS1.y); hudCtx.stroke(); }
+          if (rS0 && rS1) { hudCtx.strokeStyle = '#1e3a8a'; hudCtx.lineWidth = 1.2 * sc; hudCtx.beginPath(); hudCtx.moveTo(rS0.x, rS0.y); hudCtx.lineTo(rS1.x, rS1.y); hudCtx.stroke(); }
+          // Stepped cockpit windshield
+          poly([projL(15.6, 1.6, 0), projL(13.8, 2.1, -1.4), projL(12.2, 2.1, -1.5), projL(12.2, 2.1, 1.5), projL(13.8, 2.1, 1.4)], '#0f172a', '#7dd3fc', 0.7);
+        }
+
+        // 7. Twin 3D Engine Nacelles + Radial Cowlings + Animated 3-Blade Propellers
+        const engZ = isC119 ? 8.2 : 7.8;
+        const propSpin = timeSec * 36.0;
+        for (const pz of [-engZ, engZ]) {
+          // Nacelle pod extending forward of wing leading edge
+          poly([
+            projL(9.8, wYBase, pz - 1.1), projL(9.8, wYBase, pz + 1.1),
+            projL(-1.5, wYBase + 0.3, pz + 1.2), projL(-1.5, wYBase + 0.3, pz - 1.2)
+          ], isC119 ? '#475569' : '#94a3b8', '#1e293b', 0.85);
+          // Dark radial cowling lip
+          const pCowl = projL(10.0, wYBase, pz);
+          const pProp = projL(11.3, wYBase, pz);
+          if (pCowl) {
+            hudCtx.fillStyle = '#1e293b';
+            hudCtx.beginPath(); hudCtx.arc(pCowl.x, pCowl.y, 1.9 * sc, 0, Math.PI * 2); hudCtx.fill();
+          }
+          if (pProp) {
+            // Translucent blurred prop disc + spinning 3 blades
+            hudCtx.fillStyle = 'rgba(226, 232, 240, 0.34)';
+            hudCtx.strokeStyle = 'rgba(248, 250, 252, 0.52)';
+            hudCtx.lineWidth = 0.7 * sc;
+            hudCtx.beginPath(); hudCtx.arc(pProp.x, pProp.y, 3.8 * sc, 0, Math.PI * 2); hudCtx.fill(); hudCtx.stroke();
+            hudCtx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+            hudCtx.lineWidth = 1.0 * sc;
+            for (let bl = 0; bl < 3; bl++) {
+              const ba = propSpin + bl * 2.0944 + (pz > 0 ? 0.5 : 0);
+              hudCtx.beginPath();
+              hudCtx.moveTo(pProp.x, pProp.y);
+              hudCtx.lineTo(pProp.x + Math.cos(ba) * 3.6 * sc, pProp.y + Math.sin(ba) * 3.6 * sc);
+              hudCtx.stroke();
             }
           }
-          const hTL = projL(-16, 1.5, -6.5), hTR = projL(-16, 1.5, 6.5);
-          if (hTL && hTR) {
-            hudCtx.strokeStyle = '#94a3b8'; hudCtx.lineWidth = 2.2 * sc;
-            hudCtx.beginPath(); hudCtx.moveTo(hTL.x, hTL.y); hudCtx.lineTo(hTR.x, hTR.y); hudCtx.stroke();
-          }
-        } else {
-          const pTL = projL(-13, 0.5, -7), pTR = projL(-13, 0.5, 7), pFin = projL(-15, 5.5, 0);
-          if (pTL && pTR) {
-            hudCtx.strokeStyle = '#94a3b8'; hudCtx.lineWidth = 2.6 * sc;
-            hudCtx.beginPath(); hudCtx.moveTo(pTL.x, pTL.y); hudCtx.lineTo(pTR.x, pTR.y); hudCtx.stroke();
-          }
-          if (pFin) {
-            hudCtx.strokeStyle = '#2563eb'; hudCtx.lineWidth = 2.0 * sc;
-            hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pFin.x, pFin.y); hudCtx.stroke();
+        }
+
+        // 8. Dual French Air Force Wing Roundels (Blue - White - Red concentric cocarde)
+        for (const rzSign of [-16.5, 16.5]) {
+          const pRnd = projL(-0.2, wYBase + 0.8, rzSign);
+          if (pRnd) {
+            hudCtx.fillStyle = '#1d4ed8'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 2.6 * sc, 0, Math.PI * 2); hudCtx.fill();
+            hudCtx.fillStyle = '#f8fafc'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 1.7 * sc, 0, Math.PI * 2); hudCtx.fill();
+            hudCtx.fillStyle = '#dc2626'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 0.9 * sc, 0, Math.PI * 2); hudCtx.fill();
           }
         }
 
-        // Fuselage & cockpit windshield
-        hudCtx.strokeStyle = isC119 ? '#e2e8f0' : '#f1f5f9';
-        hudCtx.lineWidth = (isC119 ? 5.6 : 4.2) * sc;
-        hudCtx.lineCap = 'round';
-        hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pNose.x, pNose.y); hudCtx.stroke();
-        hudCtx.strokeStyle = '#0f172a'; hudCtx.lineWidth = 1.4 * sc;
-        hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pNose.x, pNose.y); hudCtx.stroke();
-
-        // Spinning twin engine propellers
-        for (const pz of [-6.8, 6.8]) {
-          const pProp = projL(7.5, 0.4, pz);
-          if (pProp) {
-            hudCtx.fillStyle = 'rgba(226, 232, 240, 0.72)';
-            hudCtx.beginPath(); hudCtx.arc(pProp.x, pProp.y, 2.8 * sc, 0, Math.PI * 2); hudCtx.fill();
-          }
-        }
-
-        // French Air Force wing roundel badge
-        const pRnd = projL(-1, 0.7, 13);
-        if (pRnd) {
-          hudCtx.fillStyle = '#2563eb'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 2.3 * sc, 0, Math.PI * 2); hudCtx.fill();
-          hudCtx.fillStyle = '#ef4444'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 1.1 * sc, 0, Math.PI * 2); hudCtx.fill();
-        }
-
-        // Crisp floating aircraft label (with overlap avoidance between planes)
+        // 9. Crisp floating aircraft label (with overlap avoidance between planes)
         if (!compact && labelTxt) {
           hudCtx.font = '700 9px sans-serif';
           const tw = hudCtx.measureText(labelTxt).width;
           const bw = tw + 10, bh = 14.5;
-          let bx = pNose.x - bw / 2, by = pNose.y - 23;
+          let bx = pNose.x - bw / 2, by = pNose.y - 25;
           for (const ab of airLabelBoxes) {
             if (bx < ab.x + ab.w + 3 && bx + bw + 3 > ab.x && by < ab.y + ab.h + 2 && by + bh + 2 > ab.y) {
               by = ab.y - bh - 3;
@@ -3286,8 +3366,8 @@
     { t: 9.0,  yaw: 0.35,  pitch: 0.60, dist: 565,  tx: 135, ty: 32,  tz: -258, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
     { t: 16.5, yaw: 0.68,  pitch: 0.55, dist: 520,  tx: 128, ty: 32,  tz: -245, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
     // 2. Zoom sâu Đồi A1 (Hố bộc phá 960kg) + Máy bay C-119 thả dù tiếp tế
-    { t: 19.8, yaw: 0.55,  pitch: 0.50, dist: 465,  tx: 105, ty: 48,  tz: 24,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
-    { t: 29.5, yaw: 0.88,  pitch: 0.45, dist: 435,  tx: 98,  ty: 48,  tz: 22,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
+    { t: 19.8, yaw: 0.55,  pitch: 0.48, dist: 495,  tx: 105, ty: 60,  tz: 24,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
+    { t: 29.5, yaw: 0.88,  pitch: 0.44, dist: 465,  tx: 98,  ty: 60,  tz: 22,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
     // 3. Zoom sâu Sân bay Mường Thanh, Hầm Đờ Cát & C-47 thả dù dưới lưới lửa Cao xạ 37mm
     { t: 33.0, yaw: -0.64, pitch: 0.48, dist: 445,  tx: -34, ty: 46,  tz: -92,  cap: '✈ Sân bay Mường Thanh, Hầm Đờ Cát • C-47 thả dù & Cao xạ 37mm', extra: ['phao_t', 'phao_cx'] },
     { t: 42.5, yaw: -0.32, pitch: 0.44, dist: 415,  tx: -26, ty: 46,  tz: -78,  cap: '✈ Sân bay Mường Thanh, Hầm Đờ Cát • C-47 thả dù & Cao xạ 37mm', extra: ['phao_t', 'phao_cx'] },

@@ -219,10 +219,6 @@
               <span>Khí tài STEM (Xe tăng, Pháo, Chiến sĩ, Hào)</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer select-none">
-              <input id="chkEmbers" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>🔥 Tàn lửa chiến trường bay 3D</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer select-none">
               <input id="chkLabels" type="checkbox" checked class="accent-[var(--primary)]" />
               <span>Thẻ tên đồi (A1–A3, C1, D1–D3, E1) &amp; Bản</span>
             </label>
@@ -1572,7 +1568,6 @@
     showAirfieldSign: false,
     showArtilleryBunkers: true,
     showArtilleryFire: true,
-    showEmbers: true,
     showScreen35: true,
     showHistoryExtra: true,
     showBunkersWire: true,
@@ -1587,49 +1582,6 @@
     targetCam: null,
     isLight: false
   };
-
-  // Pre-allocated 3D Battlefield Embers ("tàn lửa") around key combat hotspots + valley floor (zero per-frame alloc)
-  const BATTLE_EMBERS = (() => {
-    const hotspots = [
-      [405, 525, 110], // Đồi A1 (khối bộc phá & giao tranh quyết liệt)
-      [278, 478, 95],  // Trung tâm Mường Thanh & Hầm Đờ Cát
-      [425, 245, 75],  // Đồi Him Lam (trận mở màn)
-      [265, 175, 70],  // Đồi Độc Lập
-      [295, 868, 70],  // Phân khu Hồng Cúm
-      [330, 390, 65],  // Sân bay Mường Thanh
-      [300, 500, 260]  // Tàn lửa bay phủ khắp lòng chảo
-    ];
-    const list = [];
-    const total = 84;
-    for (let i = 0; i < total; i++) {
-      // Deterministic hash so visuals stay consistent & jitter-free
-      const h1 = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
-      const h2 = Math.abs(Math.sin((i + 1) * 78.233) * 24634.6345) % 1;
-      const h3 = Math.abs(Math.sin((i + 1) * 39.425) * 19384.2134) % 1;
-      const h4 = Math.abs(Math.sin((i + 1) * 91.117) * 31415.9265) % 1;
-      const spot = hotspots[i < 64 ? (i % 6) : 6];
-      const ang = h1 * Math.PI * 2;
-      const rad = Math.sqrt(h2) * spot[2];
-      const x0 = Math.max(20, Math.min(580, spot[0] + Math.cos(ang) * rad));
-      const y0 = Math.max(20, Math.min(980, spot[1] + Math.sin(ang) * rad));
-      list.push({
-        x0,
-        y0,
-        zOff: 6 + h3 * 22,
-        riseH: 95 + h4 * 175,
-        period: 3.2 + h1 * 4.0,
-        phase: h2,
-        swirlAmp: 10 + h3 * 22,
-        swirlFreq: 1.1 + h4 * 1.9,
-        windX: -18 - h1 * 34,
-        windZ: 12 + h2 * 32,
-        size: 1.5 + h3 * 2.4,
-        twinkle: 5.5 + h4 * 7.5,
-        warmth: h1 // 0..1: deep red-orange -> bright gold-white core
-      });
-    }
-    return list;
-  })();
 
   const PRESETS = {
     overview: { yaw: -0.42, pitch: 0.72, dist: 1120, tx: 0, ty: 24, tz: 0 },
@@ -2720,71 +2672,9 @@
             hudCtx.strokeStyle = `rgba(253, 224, 71, ${(1 - e) * 0.75})`;
             hudCtx.lineWidth = 1.6;
             hudCtx.beginPath(); hudCtx.arc(pT.x, pT.y, rRing, 0, Math.PI * 2); hudCtx.stroke();
-            // Radial impact sparks burst
-            if (state.showEmbers) {
-              const sAlpha = (1 - e) * 0.92;
-              const sparkSpread = (compact ? 16 : 30) * Math.pow(e, 0.55);
-              hudCtx.strokeStyle = `rgba(253, 186, 116, ${sAlpha * 0.85})`;
-              hudCtx.fillStyle = `rgba(255, 247, 205, ${sAlpha})`;
-              hudCtx.lineWidth = 1.25;
-              for (let k = 0; k < 6; k++) {
-                const a = k * 1.0472 + idx * 0.85;
-                const d1 = sparkSpread * 0.45;
-                const d2 = sparkSpread + (k & 1 ? 5 : 1);
-                const sx1 = pT.x + Math.cos(a) * d1, sy1 = pT.y + Math.sin(a) * d1 - e * 7;
-                const sx2 = pT.x + Math.cos(a) * d2, sy2 = pT.y + Math.sin(a) * d2 - e * 13;
-                hudCtx.beginPath(); hudCtx.moveTo(sx1, sy1); hudCtx.lineTo(sx2, sy2); hudCtx.stroke();
-                hudCtx.beginPath(); hudCtx.arc(sx2, sy2, compact ? 1.1 : 1.7, 0, Math.PI * 2); hudCtx.fill();
-              }
-            }
           }
         }
       });
-    }
-
-    // 4D) Drifting Battlefield Embers ("Tàn lửa chiến trường bay 3D") - zero-alloc lightweight sparks
-    if (state.showEmbers) {
-      const emberT = timeSec;
-      const step = compact ? 2 : 1;
-      const prevCap = hudCtx.lineCap;
-      hudCtx.lineCap = 'round';
-      for (let i = 0; i < BATTLE_EMBERS.length; i += step) {
-        const em = BATTLE_EMBERS[i];
-        const life = ((emberT / em.period) + em.phase) % 1.0;
-        const fade = Math.sin(life * Math.PI);
-        if (fade <= 0.04) continue;
-        const twinkle = 0.68 + 0.32 * Math.sin(emberT * em.twinkle + em.phase * 15.0);
-        const alpha = fade * twinkle * (state.inWelcomeMode ? 0.96 : 0.88);
-        const exMm = em.x0 + em.windX * life + Math.sin(emberT * em.swirlFreq + em.phase * 9.0) * em.swirlAmp;
-        const eyMm = em.y0 + em.windZ * life + Math.cos(emberT * em.swirlFreq * 0.85 + em.phase * 7.0) * em.swirlAmp;
-        const groundY = getDisplayY(exMm, eyMm, state.zScale);
-        const pE = projectPoint(vpMat, exMm - 300, groundY + em.zOff + life * em.riseH, eyMm - 500, vx, vy, vw, vh);
-        if (!pE) continue;
-        if (pE.x < vx + 2 || pE.x > vx + vw - 2 || pE.y < vy + 2 || pE.y > vy + vh - 2) continue;
-        const sc = compact ? 0.72 : 1.0;
-        const rCore = em.size * sc * (0.75 + 0.35 * twinkle);
-        const rHalo = rCore * 3.1;
-        // Outer soft orange/amber glow halo (no gradient allocation)
-        hudCtx.fillStyle = em.warmth > 0.55
-          ? `rgba(251, 146, 60, ${alpha * 0.40})`
-          : `rgba(239, 68, 68, ${alpha * 0.36})`;
-        hudCtx.beginPath(); hudCtx.arc(pE.x, pE.y, rHalo, 0, Math.PI * 2); hudCtx.fill();
-        // Short wind-blown spark streak tail on alternating embers
-        if ((i & 1) === 0) {
-          hudCtx.strokeStyle = `rgba(251, 191, 36, ${alpha * 0.72})`;
-          hudCtx.lineWidth = Math.max(1.0, rCore * 0.75);
-          hudCtx.beginPath();
-          hudCtx.moveTo(pE.x, pE.y);
-          hudCtx.lineTo(pE.x - (2.6 + em.size * 1.1) * sc, pE.y + (3.8 + em.size * 1.4) * sc);
-          hudCtx.stroke();
-        }
-        // Bright gold-white hot spark core
-        hudCtx.fillStyle = em.warmth > 0.45
-          ? `rgba(255, 247, 195, ${alpha})`
-          : `rgba(253, 186, 116, ${alpha})`;
-        hudCtx.beginPath(); hudCtx.arc(pE.x, pE.y, rCore, 0, Math.PI * 2); hudCtx.fill();
-      }
-      hudCtx.lineCap = prevCap;
     }
 
     // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single interactive mode)
@@ -3377,7 +3267,6 @@
   bindToggle('chkHistoryExtra', 'showHistoryExtra', true);
   bindToggle('chkBunkersWire', 'showBunkersWire', true);
   bindToggle('chkStemProps', 'showStemProps', true);
-  bindToggle('chkEmbers', 'showEmbers', false);
   bindToggle('chkLabels', 'showLabels', true);
   bindToggle('chkGrid', 'showGrid', false);
   bindToggle('chkDims', 'showDims', false);
@@ -3387,7 +3276,6 @@
     ['chkAirfield3D', 'showAirfield3D', true],
     ['chkArtilleryBunkers', 'showArtilleryBunkers', true],
     ['chkArtilleryFire', 'showArtilleryFire', false],
-    ['chkEmbers', 'showEmbers', true],
     ['chkScreen35', 'showScreen35', false],
     ['chkHistoryExtra', 'showHistoryExtra', false],
     ['chkBunkersWire', 'showBunkersWire', true],

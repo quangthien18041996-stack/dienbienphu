@@ -604,19 +604,22 @@
 
   function terrainLandColor(x, y, rawH, styleMode) {
     const p = smoothNoise(x * 0.065, y * 0.065);
+    const f = fbm(x * 0.028, y * 0.028) - 0.5;
     if (styleMode === 'museum') {
-      if (rawH < 1.1) return [0.80 + 0.04 * p, 0.54 + 0.04 * p, 0.39 + 0.03 * p];
+      if (rawH < 1.1) {
+        return [0.78 + 0.05 * p + 0.07 * f, 0.53 + 0.05 * p + 0.05 * f, 0.38 + 0.04 * p + 0.04 * f];
+      }
       if (rawH < 6.2) {
         const u = (rawH - 1.1) / 5.1;
         const t = u * u * (3 - 2 * u); // Smoothstep hillside gradient
         return [
-          (0.79 + 0.03 * p) * (1 - t) + (0.24 + 0.04 * p) * t,
-          (0.54 + 0.03 * p) * (1 - t) + (0.41 + 0.05 * p) * t,
-          (0.39 + 0.02 * p) * (1 - t) + (0.21 + 0.03 * p) * t
+          (0.77 + 0.04 * p + 0.06 * f) * (1 - t) + (0.22 + 0.05 * p + 0.05 * f) * t,
+          (0.53 + 0.04 * p + 0.04 * f) * (1 - t) + (0.40 + 0.06 * p + 0.06 * f) * t,
+          (0.38 + 0.03 * p + 0.03 * f) * (1 - t) + (0.20 + 0.04 * p + 0.04 * f) * t
         ];
       }
       const t = Math.min(1, (rawH - 6.2) / 22);
-      return [0.24 + 0.06 * p - 0.04 * t, 0.42 + 0.07 * p - 0.06 * t, 0.21 + 0.04 * p];
+      return [0.22 + 0.06 * p + 0.06 * f - 0.04 * t, 0.41 + 0.08 * p + 0.07 * f - 0.06 * t, 0.20 + 0.04 * p + 0.04 * f];
     } else {
       if (rawH < 1.1) return [0.78 + 0.05 * p, 0.70 + 0.04 * p, 0.51 + 0.03 * p];
       if (rawH < 6.2) {
@@ -696,13 +699,17 @@
       pushQuadIndexed(verts, indices, [300, h0, z0], [300, h1, z1], [300, 0, z1], [300, 0, z0], [1, 0, 0], soilCol, 0);
     }
 
-    const woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14];
+    const woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14], brassCol = [0.76, 0.60, 0.26];
     const pw = 308, pl = 508, ph = -62; // 62mm hollow wooden cabinet for Ø52mm flush speakers + ESP32/battery!
     pushQuadIndexed(verts, indices, [-pw, 0, -pl], [pw, 0, -pl], [pw, 0, pl], [-pw, 0, pl], [0, 1, 0], woodTop, 0);
-    pushQuadIndexed(verts, indices, [-pw, 0, -pl], [pw, 0, -pl], [pw, ph, -pl], [-pw, ph, -pl], [0, 0, -1], woodDark, 0);
-    pushQuadIndexed(verts, indices, [pw, 0, pl], [-pw, 0, pl], [-pw, ph, pl], [pw, ph, pl], [0, 0, 1], woodDark, 0);
-    pushQuadIndexed(verts, indices, [-pw, 0, pl], [-pw, 0, -pl], [-pw, ph, -pl], [-pw, ph, pl], [-1, 0, 0], woodDark, 0);
-    pushQuadIndexed(verts, indices, [pw, 0, -pl], [pw, 0, pl], [pw, ph, pl], [pw, ph, -pl], [1, 0, 0], woodDark, 0);
+    pushQuadIndexed(verts, indices, [-pw, 0, -pl], [pw, 0, -pl], [pw, -2.5, -pl], [-pw, -2.5, -pl], [0, 0, -1], brassCol, 0);
+    pushQuadIndexed(verts, indices, [pw, 0, pl], [-pw, 0, pl], [-pw, -2.5, pl], [pw, -2.5, pl], [0, 0, 1], brassCol, 0);
+    pushQuadIndexed(verts, indices, [-pw, 0, pl], [-pw, 0, -pl], [-pw, -2.5, -pl], [-pw, -2.5, pl], [-1, 0, 0], brassCol, 0);
+    pushQuadIndexed(verts, indices, [pw, 0, -pl], [pw, 0, pl], [pw, -2.5, pl], [pw, -2.5, -pl], [1, 0, 0], brassCol, 0);
+    pushQuadIndexed(verts, indices, [-pw, -2.5, -pl], [pw, -2.5, -pl], [pw, ph, -pl], [-pw, ph, -pl], [0, 0, -1], woodDark, 0);
+    pushQuadIndexed(verts, indices, [pw, -2.5, pl], [-pw, -2.5, pl], [-pw, ph, pl], [pw, ph, pl], [0, 0, 1], woodDark, 0);
+    pushQuadIndexed(verts, indices, [-pw, -2.5, pl], [-pw, -2.5, -pl], [-pw, ph, -pl], [-pw, ph, pl], [-1, 0, 0], woodDark, 0);
+    pushQuadIndexed(verts, indices, [pw, -2.5, -pl], [pw, -2.5, pl], [pw, ph, pl], [pw, ph, -pl], [1, 0, 0], woodDark, 0);
     pushQuadIndexed(verts, indices, [-pw, ph, pl], [pw, ph, pl], [pw, ph, -pl], [-pw, ph, -pl], [0, -1, 0], [0.15, 0.10, 0.06], 0);
 
     if (!gl || glContextLost) return;
@@ -1386,9 +1393,11 @@
 
     // 1B. 3D Upright Nameplate Signposts (3D-printed stake + standing nameplate frame at each hill & village!)
     if (state.showLabels) {
+      const welcomeKeep3D = new Set(['doclap', 'himlam', 'bankeo', 'e1', 'd1', 'c1', 'a1', 'hongcum']);
       for (const lm of LANDMARKS) {
         if (lm.type === 'airfield' || lm.type === 'hq') continue; // Muong Thanh HQ keeps flag only!
         if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
+        if (state.inWelcomeMode && !welcomeKeep3D.has(lm.id)) continue;
         const cx = lm.x - 300, cz = lm.y - 500;
         const cy = getDisplayY(lm.x, lm.y, state.zScale);
         const isArt = lm.type === 'vn_artillery';
@@ -2075,8 +2084,8 @@
 
   let softZBuf = null, softImgData = null, softU32 = null, softTmpC = null;
 
-  function rasterizeSoftZBuffer(sctx, vpMat, vw, vh, fastMode) {
-    const rw = fastMode ? Math.min(820, Math.max(500, Math.round(vw * 0.68))) : Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
+  function rasterizeSoftZBuffer(sctx, vpMat, vw, vh, fastMode, camObj) {
+    const rw = fastMode ? Math.min(700, Math.max(460, Math.round(vw * 0.56))) : Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
     const rh = Math.max(240, Math.round(rw * vh / Math.max(1, vw)));
     const nPix = rw * rh;
     if (!softZBuf || softZBuf.length !== nPix) {
@@ -2085,8 +2094,19 @@
       softU32 = new Uint32Array(softImgData.data.buffer);
     }
     softZBuf.fill(1.0);
-    // Clear background (#eaf0f5 or #141923 in little-endian ABGR)
-    softU32.fill(state.isLight ? 0xfff5f0ea : 0xff231914);
+    // Subtle studio gradient background (#0f172a center -> #0a0f1a edges)
+    if (state.isLight) {
+      softU32.fill(0xfff5f0ea);
+    } else {
+      for (let py = 0; py < rh; py++) {
+        const ty = py / rh;
+        const glow = 1 - Math.abs(ty - 0.45) * 1.25;
+        const rC = Math.round(11 + 10 * Math.max(0, glow));
+        const gC = Math.round(16 + 13 * Math.max(0, glow));
+        const bC = Math.round(26 + 18 * Math.max(0, glow));
+        softU32.fill((255 << 24) | (bC << 16) | (gC << 8) | rC, py * rw, (py + 1) * rw);
+      }
+    }
 
     const zbuf = softZBuf, u32 = softU32;
     const drawTriZ = (x0, y0, z0, r0, g0, b0, x1, y1, z1, r1, g1, b1, x2, y2, z2, r2, g2, b2) => {
@@ -2173,11 +2193,12 @@
     }
 
     // 1B. Crisp Z-buffered River, Streams & Roads (zero pixel staircase, occluded properly by bridges/runways!)
+    const ribbonStep = fastMode ? 24 : 12;
     const drawRibbonZ = (pts, halfW, col) => {
       const sampled = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
-        const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 12));
+        const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / ribbonStep));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
           sampled.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
@@ -2218,14 +2239,18 @@
       drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
       drawTriZ(p0[0], p0[1], p0[2], r, g, b, p2[0], p2[1], p2[2], r, g, b, p3[0], p3[1], p3[2], r, g, b);
     };
-    const pw = 308, pl = 508, ph = -62, woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14], soilCol = [0.36, 0.27, 0.21];
+    const pw = 308, pl = 508, ph = -62, woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14], brassCol = [0.76, 0.60, 0.26], soilCol = [0.36, 0.27, 0.21];
     for (let i = 0; i < 20; i++) {
       const t0 = i / 20, t1 = (i + 1) / 20;
       const wx0 = -pw + t0 * pw * 2, wx1 = -pw + t1 * pw * 2, wz0 = -pl + t0 * pl * 2, wz1 = -pl + t1 * pl * 2;
-      drawQuadZ([wx0, 0, -pl], [wx1, 0, -pl], [wx1, ph, -pl], [wx0, ph, -pl], woodDark, 0.85);
-      drawQuadZ([wx1, 0, pl], [wx0, 0, pl], [wx0, ph, pl], [wx1, ph, pl], woodDark, 0.95);
-      drawQuadZ([-pw, 0, wz1], [-pw, 0, wz0], [-pw, ph, wz0], [-pw, ph, wz1], woodDark, 0.78);
-      drawQuadZ([pw, 0, wz0], [pw, 0, wz1], [pw, ph, wz1], [pw, ph, wz0], woodDark, 1.0);
+      drawQuadZ([wx0, 0, -pl], [wx1, 0, -pl], [wx1, -2.5, -pl], [wx0, -2.5, -pl], brassCol, 0.88);
+      drawQuadZ([wx1, 0, pl], [wx0, 0, pl], [wx0, -2.5, pl], [wx1, -2.5, pl], brassCol, 0.96);
+      drawQuadZ([-pw, 0, wz1], [-pw, 0, wz0], [-pw, -2.5, wz0], [-pw, -2.5, wz1], brassCol, 0.82);
+      drawQuadZ([pw, 0, wz0], [pw, 0, wz1], [pw, -2.5, wz1], [pw, -2.5, wz0], brassCol, 1.0);
+      drawQuadZ([wx0, -2.5, -pl], [wx1, -2.5, -pl], [wx1, ph, -pl], [wx0, ph, -pl], woodDark, 0.85);
+      drawQuadZ([wx1, -2.5, pl], [wx0, -2.5, pl], [wx0, ph, pl], [wx1, ph, pl], woodDark, 0.95);
+      drawQuadZ([-pw, -2.5, wz1], [-pw, -2.5, wz0], [-pw, ph, wz0], [-pw, ph, wz1], woodDark, 0.78);
+      drawQuadZ([pw, -2.5, wz0], [pw, -2.5, wz1], [pw, ph, wz1], [pw, ph, wz0], woodDark, 1.0);
       drawQuadZ([wx0, 0, -pl], [wx1, 0, -pl], [wx1, 0, -500], [wx0, 0, -500], woodTop, 0.92);
       drawQuadZ([wx0, 0, 500], [wx1, 0, 500], [wx1, 0, pl], [wx0, 0, pl], woodTop, 0.92);
       drawQuadZ([-pw, 0, wz0], [-300, 0, wz0], [-300, 0, wz1], [-pw, 0, wz1], woodTop, 0.92);
@@ -2242,13 +2267,21 @@
       drawQuadZ([300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y0) * state.zScale, y0 - 500], [300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y1) * state.zScale, y1 - 500], [300, 0, y1 - 500], [300, 0, y0 - 500], soilCol, 0.98);
     }
 
-    // 3. All 3D Props into Z-Buffer (Exact pixel-level occlusion — ZERO zig-zag on 3.5" screen!)
+    // 3. All 3D Props into Z-Buffer (with fast backface culling during CPU rotation!)
+    const camUse = camObj || state.cam;
+    const cpC = Math.cos(camUse.pitch), spC = Math.sin(camUse.pitch);
+    const exC = camUse.tx + camUse.dist * cpC * Math.sin(camUse.yaw);
+    const eyC = camUse.ty + camUse.dist * spC;
+    const ezC = camUse.tz + camUse.dist * cpC * Math.cos(camUse.yaw);
     for (let i = 0; i < lastPropsVerts.length; i += 30) {
+      const nx = lastPropsVerts[i + 3], ny = lastPropsVerts[i + 4], nz = lastPropsVerts[i + 5];
+      const vxE = exC - lastPropsVerts[i], vyE = eyC - lastPropsVerts[i + 1], vzE = ezC - lastPropsVerts[i + 2];
+      const dotV = nx * vxE + ny * vyE + nz * vzE;
+      if (dotV < -0.22 * Math.hypot(vxE, vyE, vzE)) continue; // Cull hidden back faces!
       const p0 = projZ(lastPropsVerts[i], lastPropsVerts[i + 1], lastPropsVerts[i + 2]);
       const p1 = projZ(lastPropsVerts[i + 10], lastPropsVerts[i + 11], lastPropsVerts[i + 12]);
       const p2 = projZ(lastPropsVerts[i + 20], lastPropsVerts[i + 21], lastPropsVerts[i + 22]);
       if (!p0 || !p1 || !p2) continue;
-      const nx = lastPropsVerts[i + 3], ny = lastPropsVerts[i + 4], nz = lastPropsVerts[i + 5];
       const shade = 0.42 + 0.14 * ny + Math.max(0, nx * 0.52 + ny * 0.77 + nz * 0.36) * 0.60;
       const r = lastPropsVerts[i + 6] * 255 * shade, g = lastPropsVerts[i + 7] * 255 * shade, b = lastPropsVerts[i + 8] * 255 * shade;
       drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
@@ -2296,12 +2329,12 @@
       if (softCacheKey !== key) {
         const sctx = softCacheCanvas.getContext('2d');
         sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        rasterizeSoftZBuffer(sctx, vpMat, vw, vh, false);
+        rasterizeSoftZBuffer(sctx, vpMat, vw, vh, false, camObj);
         softCacheKey = key;
       }
       hudCtx.drawImage(softCacheCanvas, 0, 0, vw, vh);
     } else if (state.autoRotate && state.viewMode === 'single') {
-      rasterizeSoftZBuffer(hudCtx, vpMat, vw, vh, true);
+      rasterizeSoftZBuffer(hudCtx, vpMat, vw, vh, true, camObj);
     } else {
       renderSoftwareViewportToCtx(hudCtx, vpMat, vx, vy, vw, vh, false);
     }
@@ -2520,17 +2553,19 @@
           }
         }
       }
-      for (const [sx, sy, lbl] of [[112, 82, '🔊 Loa âm núi Trái (Ø52)'], [535, 915, '🔊 Loa âm núi Phải (Ø52)']]) {
-        const pSp = projectPoint(vpMat, sx - 300, getDisplayY(sx, sy, state.zScale) + 22, sy - 500, vx, vy, vw, vh);
-        if (pSp) {
-          hudCtx.font = '700 9px sans-serif';
-          const tw = hudCtx.measureText(lbl).width;
-          hudCtx.fillStyle = 'rgba(15, 118, 110, 0.92)';
-          hudCtx.strokeStyle = '#5eead4'; hudCtx.lineWidth = 1;
-          roundRect(hudCtx, pSp.x - tw / 2 - 5, pSp.y - 8, tw + 10, 16, 3);
-          hudCtx.fill(); hudCtx.stroke();
-          hudCtx.fillStyle = '#f0fdfa'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
-          hudCtx.fillText(lbl, pSp.x, pSp.y + 0.5); hudCtx.textAlign = 'left';
+      if (!state.inWelcomeMode) {
+        for (const [sx, sy, lbl] of [[112, 82, '🔊 Loa âm núi Trái (Ø52)'], [535, 915, '🔊 Loa âm núi Phải (Ø52)']]) {
+          const pSp = projectPoint(vpMat, sx - 300, getDisplayY(sx, sy, state.zScale) + 22, sy - 500, vx, vy, vw, vh);
+          if (pSp) {
+            hudCtx.font = '700 9px sans-serif';
+            const tw = hudCtx.measureText(lbl).width;
+            hudCtx.fillStyle = 'rgba(15, 118, 110, 0.92)';
+            hudCtx.strokeStyle = '#5eead4'; hudCtx.lineWidth = 1;
+            roundRect(hudCtx, pSp.x - tw / 2 - 5, pSp.y - 8, tw + 10, 16, 3);
+            hudCtx.fill(); hudCtx.stroke();
+            hudCtx.fillStyle = '#f0fdfa'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+            hudCtx.fillText(lbl, pSp.x, pSp.y + 0.5); hudCtx.textAlign = 'left';
+          }
         }
       }
       // 4 Physical Push-Buttons labels (directly clickable!)
@@ -2538,15 +2573,16 @@
         const pB = projectPoint(vpMat, b.wx, 11, 536, vx, vy, vw, vh);
         if (pB) {
           const active = state.phase === b.phase;
-          hudCtx.font = '700 8.5px sans-serif';
-          const tw = hudCtx.measureText(b.label).width;
+          const shortLbl = state.inWelcomeMode ? b.label.replace('ĐỢT ', 'Đ') : b.label;
+          hudCtx.font = state.inWelcomeMode ? '700 8px sans-serif' : '700 8.5px sans-serif';
+          const tw = hudCtx.measureText(shortLbl).width;
           hudCtx.fillStyle = active ? b.hex : 'rgba(15, 23, 42, 0.90)';
           hudCtx.strokeStyle = b.hex; hudCtx.lineWidth = active ? 2 : 1.2;
           roundRect(hudCtx, pB.x - tw / 2 - 4, pB.y - 7.5, tw + 8, 15, 3);
           hudCtx.fill(); hudCtx.stroke();
           hudCtx.fillStyle = active && b.phase !== '2' ? '#0f172a' : '#f8fafc';
           hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
-          hudCtx.fillText(b.label, pB.x, pB.y + 0.5); hudCtx.textAlign = 'left';
+          hudCtx.fillText(shortLbl, pB.x, pB.y + 0.5); hudCtx.textAlign = 'left';
           screenPins.push({ id: b.id, phase: b.phase, x: pB.x, y: pB.y });
         }
       }
@@ -2701,41 +2737,55 @@
       }
     }
 
-    // 5. Crisp Flat White Plaque Labels (A1, A2, A3, C1, D1, D2, D3, E1, MƯỜNG THANH, ĐỒI HIM LAM...)
+    // 5. Crisp Flat White Plaque Labels (with automatic screen-space collision avoidance so labels never overlap!)
     if (state.showLabels) {
-      hudCtx.font = compact ? '700 8.5px sans-serif' : '700 10px sans-serif';
+      hudCtx.font = compact ? '700 8.5px sans-serif' : (state.inWelcomeMode ? '700 9.5px sans-serif' : '700 10px sans-serif');
+      const placedBoxes = [];
+      const welcomeKeep = new Set(['doclap', 'himlam', 'bankeo', 'e1', 'd1', 'c1', 'a1', 'hongcum']);
       for (const lm of LANDMARKS) {
         if (lm.type === 'airfield' || lm.type === 'hq') continue; // Muong Thanh HQ shows flag only!
         if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
+        if (state.inWelcomeMode && !welcomeKeep.has(lm.id)) continue;
         if (compact && ((lm.type === 'village' && lm.id !== 'bankeo') || lm.type === 'vn_artillery')) continue;
 
         const wy = getDisplayY(lm.x, lm.y, state.zScale) + (lm.type === 'hq' ? 23.6 : lm.type === 'vn_artillery' ? 17.6 : 12.6);
         const p = projectPoint(vpMat, lm.x - 300, wy, lm.y - 500 + 0.8, vx, vy, vw, vh);
         if (!p) continue;
 
-        const isSel = lm.id === state.selectedId;
+        const isSel = !state.inWelcomeMode && lm.id === state.selectedId;
         const isArt = lm.type === 'vn_artillery';
         const txt = lm.code;
         const tw = hudCtx.measureText(txt).width;
         const padX = compact ? 4 : 5.5;
-        const boxH = compact ? 13 : 16;
+        const boxH = compact ? 13 : 15.5;
         const bw = tw + padX * 2;
-        const bx = p.x - bw / 2, by = p.y - boxH / 2;
+        let bx = p.x - bw / 2, by = p.y - boxH / 2;
 
-        // Clean white museum plaque for French/hills, emerald green plaque for VN Artillery!
+        // Nudge slightly up if colliding with an already placed label
+        let overlaps = false;
+        for (const ob of placedBoxes) {
+          if (bx < ob.x + ob.w + 3 && bx + bw + 3 > ob.x && by < ob.y + ob.h + 2 && by + boxH + 2 > ob.y) {
+            by = ob.y - boxH - 3;
+            overlaps = placedBoxes.some(o2 => bx < o2.x + o2.w + 3 && bx + bw + 3 > o2.x && by < o2.y + o2.h + 2 && by + boxH + 2 > o2.y);
+            break;
+          }
+        }
+        if (overlaps && state.inWelcomeMode) continue;
+        placedBoxes.push({ x: bx, y: by, w: bw, h: boxH });
+
         hudCtx.fillStyle = isSel ? '#fde047' : (isArt ? 'rgba(6, 95, 70, 0.92)' : 'rgba(255, 255, 255, 0.94)');
         hudCtx.strokeStyle = isSel ? '#b45309' : (isArt ? '#34d399' : '#334155');
         hudCtx.lineWidth = isSel ? 1.8 : 1.0;
-        roundRect(hudCtx, bx, by, bw, boxH, 2);
+        roundRect(hudCtx, bx, by, bw, boxH, 2.5);
         hudCtx.fill(); hudCtx.stroke();
 
         hudCtx.fillStyle = isSel ? '#0f172a' : (isArt ? '#ecfdf5' : '#0f172a');
         hudCtx.textAlign = 'center';
         hudCtx.textBaseline = 'middle';
-        hudCtx.fillText(txt, p.x, p.y + 0.5);
+        hudCtx.fillText(txt, bx + bw / 2, by + boxH / 2 + 0.4);
         hudCtx.textAlign = 'left';
 
-        screenPins.push({ id: lm.id, x: p.x, y: p.y });
+        screenPins.push({ id: lm.id, x: bx + bw / 2, y: by + boxH / 2 });
       }
     }
 
@@ -2766,9 +2816,13 @@
     return { w, h, dpr };
   }
 
-  let lastFrameMs = 0;
+  let lastFrameMs = 0, prevTickMs = 0;
   function render(nowMs) {
-    if (nowMs - lastFrameMs < 30 && !dragging) { requestAnimationFrame(render); return; }
+    const useGlNow = Boolean(gl && !glContextLost);
+    // Allow full 60-120+ FPS when WebGL is active; gently pace CPU loop only if needed
+    if (!useGlNow && nowMs - lastFrameMs < 20 && !dragging) { requestAnimationFrame(render); return; }
+    const dt = prevTickMs ? Math.min(0.05, Math.max(0.001, (nowMs - prevTickMs) * 0.001)) : 0.016;
+    prevTickMs = nowMs;
     lastFrameMs = nowMs;
     const timeSec = nowMs * 0.001;
     if (state.targetCam) {
@@ -2780,7 +2834,7 @@
       }
       if (done) state.targetCam = null;
     }
-    if (state.autoRotate && state.viewMode === 'single') state.cam.yaw += 0.0045;
+    if (state.autoRotate && state.viewMode === 'single') state.cam.yaw += dt * 0.16;
 
     const { w, h, dpr } = resizeCanvases();
     hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);

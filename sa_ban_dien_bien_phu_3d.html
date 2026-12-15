@@ -82,6 +82,7 @@
         <button data-preset="south" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Hồng Cúm</button>
         <button data-preset="side" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Mặt cắt T–Đ</button>
         <button id="btnAutoRotate" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors" title="Tự động xoay 360°">↻ Xoay</button>
+        <button id="btnAirBridge" class="px-2 py-1 rounded border border-cyan-500/60 bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 font-medium transition-colors" title="Mô phỏng máy bay C-47 / C-119 thả dù tiếp tế & pháo cao xạ 37mm bắn chặn">🪂 Cầu hàng không 1954</button>
         <button id="btnBgTheme" class="px-2 py-1 rounded border border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 font-medium transition-colors" title="Đổi phông nền phía sau sa bàn">🏔 Phông: Núi Tây Bắc</button>
       </div>
     </div>
@@ -206,6 +207,10 @@
             <label class="flex items-center gap-2 cursor-pointer select-none">
               <input id="chkArtilleryFire" type="checkbox" class="accent-[var(--primary)]" />
               <span>🔥 Hiệu ứng Pháo 351 bắn phá (Đạn parabol 3D)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkAirBridge" type="checkbox" class="accent-[var(--primary)]" />
+              <span>🪂 Cầu hàng không Pháp (C-47/C-119, Thả dù &amp; Cao xạ 37mm)</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer select-none">
               <input id="chkScreen35" type="checkbox" class="accent-[var(--primary)]" />
@@ -1575,6 +1580,7 @@
     showAirfieldSign: false,
     showArtilleryBunkers: true,
     showArtilleryFire: true,
+    showAirBridge: false,
     showScreen35: true,
     showHistoryExtra: true,
     showBunkersWire: true,
@@ -1601,8 +1607,25 @@
     screen:    { yaw: 0.22,  pitch: 0.38, dist: 370,  tx: 0,   ty: -8,  tz: 530 },
     speakers:  { yaw: -0.48, pitch: 0.56, dist: 380,  tx: 210, ty: 38,  tz: 390 },
     south:     { yaw: -0.40, pitch: 0.64, dist: 500,  tx: 0, ty: 20, tz: 345 },
-    side:     { yaw: -1.57, pitch: 0.22, dist: 1080, tx: 0, ty: 45, tz: 0 }
+    side:      { yaw: -1.57, pitch: 0.22, dist: 1080, tx: 0, ty: 45, tz: 0 },
+    airbridge: { yaw: -0.50, pitch: 0.54, dist: 720,  tx: -10, ty: 48, tz: -55 }
   };
+
+  // Pre-allocated 1954 French Airlift Supply Parachutes (dropped over Mường Thanh, A1 & Hồng Cúm)
+  const AIR_PARACHUTES = [
+    { x: 256, y: 375, alt: 108, dur: 6.4, phase: 0.05, driftX: 16, driftY: 8,  col: '#f8fafc', crate: '#65a30d' },
+    { x: 242, y: 425, alt: 112, dur: 6.8, phase: 0.24, driftX: 24, driftY: 12, col: '#ef4444', crate: '#a16207' },
+    { x: 282, y: 465, alt: 115, dur: 6.2, phase: 0.41, driftX: 14, driftY: 6,  col: '#3b82f6', crate: '#4d7c0f' },
+    { x: 325, y: 445, alt: 120, dur: 7.1, phase: 0.58, driftX: 38, driftY: 10, col: '#f8fafc', crate: '#854d0e' }, // Wind drift toward Viet Minh!
+    { x: 382, y: 505, alt: 126, dur: 6.6, phase: 0.72, driftX: 28, driftY: 14, col: '#ef4444', crate: '#65a30d' }, // Drift near A1!
+    { x: 268, y: 340, alt: 114, dur: 6.9, phase: 0.87, driftX: 18, driftY: 10, col: '#3b82f6', crate: '#a16207' },
+    { x: 295, y: 515, alt: 118, dur: 6.5, phase: 0.16, driftX: 22, driftY: 9,  col: '#f8fafc', crate: '#4d7c0f' },
+    { x: 310, y: 395, alt: 124, dur: 7.3, phase: 0.49, driftX: 34, driftY: 12, col: '#ef4444', crate: '#854d0e' },
+    { x: 326, y: 798, alt: 106, dur: 6.4, phase: 0.12, driftX: 14, driftY: 10, col: '#f8fafc', crate: '#65a30d' }, // Hồng Cúm drop
+    { x: 304, y: 848, alt: 110, dur: 6.8, phase: 0.36, driftX: -12, driftY: 8, col: '#3b82f6', crate: '#a16207' },
+    { x: 286, y: 878, alt: 108, dur: 6.7, phase: 0.64, driftX: 20, driftY: 10, col: '#ef4444', crate: '#4d7c0f' },
+    { x: 342, y: 832, alt: 114, dur: 7.0, phase: 0.88, driftX: 26, driftY: 12, col: '#f8fafc', crate: '#854d0e' }
+  ];
 
   const QUAD_VIEWS = [
     { title: '1. Toàn cảnh 3/4 (Đèn LED 3 Đợt)', cam: { yaw: -0.42, pitch: 0.70, dist: 1180, tx: 0, ty: 24, tz: 0 } },
@@ -2672,6 +2695,242 @@
       });
     }
 
+    // 4D) French Airlift Bridge 1954 ("Cầu hàng không": C-47 / C-119 + Supply Parachutes + 37mm AA Flak)
+    if (state.showAirBridge) {
+      const sc = compact ? 0.68 : 1.08;
+      const airLabelBoxes = [];
+
+      // 1. Supply Parachutes drifting down with wind sway over Mường Thanh, A1 & Hồng Cúm
+      for (let i = 0; i < AIR_PARACHUTES.length; i++) {
+        const ch = AIR_PARACHUTES[i];
+        const life = ((timeSec / ch.dur) + ch.phase) % 1.0;
+        const alpha = life < 0.08 ? (life / 0.08) : life > 0.88 ? ((1 - life) / 0.12) : 1.0;
+        if (alpha <= 0.04) continue;
+        const sway = Math.sin(timeSec * 2.6 + i * 1.9) * (4.5 * (1 - life * 0.5));
+        const pxMm = ch.x + ch.driftX * life + sway;
+        const pyMm = ch.y + ch.driftY * life;
+        const groundY = getDisplayY(pxMm, pyMm, state.zScale);
+        const curY = groundY + (ch.alt * (1 - life)) + 2.0;
+
+        // Ground shadow beneath parachute
+        const pSh = projectPoint(vpMat, pxMm - 300, groundY + 1.0, pyMm - 500, vx, vy, vw, vh);
+        if (pSh) {
+          hudCtx.fillStyle = `rgba(15, 23, 42, ${alpha * 0.28})`;
+          hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 4.5 * sc, 2.5 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+        }
+
+        const pCanopy = projectPoint(vpMat, pxMm - 300, curY + 7, pyMm - 500, vx, vy, vw, vh);
+        const pCrate = projectPoint(vpMat, pxMm - 300, curY, pyMm - 500, vx, vy, vw, vh);
+        if (!pCanopy || !pCrate) continue;
+        const cw = 9.5 * sc;
+
+        // Suspension cords
+        hudCtx.save();
+        hudCtx.globalAlpha = alpha;
+        hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.82)';
+        hudCtx.lineWidth = 0.9 * sc;
+        hudCtx.beginPath();
+        hudCtx.moveTo(pCanopy.x - cw * 0.82, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
+        hudCtx.moveTo(pCanopy.x, pCanopy.y - cw * 0.15); hudCtx.lineTo(pCrate.x, pCrate.y);
+        hudCtx.moveTo(pCanopy.x + cw * 0.82, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
+        hudCtx.stroke();
+
+        // Dome parachute canopy
+        hudCtx.fillStyle = ch.col;
+        hudCtx.strokeStyle = '#1e293b';
+        hudCtx.lineWidth = 1.0 * sc;
+        hudCtx.beginPath();
+        hudCtx.arc(pCanopy.x, pCanopy.y, cw * 0.9, Math.PI, 0, false);
+        hudCtx.closePath();
+        hudCtx.fill(); hudCtx.stroke();
+
+        // Supply pallet / crate hanging below
+        hudCtx.fillStyle = ch.crate;
+        hudCtx.strokeStyle = '#0f172a';
+        hudCtx.fillRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
+        hudCtx.strokeRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
+        hudCtx.restore();
+      }
+
+      // 2. Helper to draw 3D-projected Transport Aircraft (C-47 Dakota or twin-boom C-119 Flying Boxcar)
+      const drawFlyingPlane = (xMm, yMm, altMm, hdgX, hdgZ, isC119, labelTxt) => {
+        const gY = getDisplayY(xMm, yMm, state.zScale);
+        const wY = gY + altMm;
+        const cx = xMm - 300, cz = yMm - 500;
+        const hLen = Math.hypot(hdgX, hdgZ) || 1;
+        const fx = hdgX / hLen, fz = hdgZ / hLen;
+        const rx = -fz, rz = fx;
+        const projL = (lx, ly, lz) => projectPoint(vpMat, cx + fx * lx + rx * lz, wY + ly, cz + fz * lx + rz * lz, vx, vy, vw, vh);
+
+        // Ground shadow on valley floor
+        const pSh = projectPoint(vpMat, cx, gY + 1.5, cz, vx, vy, vw, vh);
+        if (pSh) {
+          hudCtx.fillStyle = 'rgba(2, 6, 14, 0.34)';
+          hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 18 * sc, 9 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+        }
+
+        const pNose = projL(16, 0, 0), pTail = projL(-16, 0.5, 0);
+        const pWL = projL(1, 0.5, -21), pWR = projL(1, 0.5, 21);
+        const pWLE = projL(-4, 0.5, -21), pWRE = projL(-4, 0.5, 21);
+        const pWRootF = projL(4, 0.5, 0), pWRootB = projL(-5, 0.5, 0);
+        if (!pNose || !pTail || !pWL || !pWR || !pWLE || !pWRE || !pWRootF || !pWRootB) return;
+
+        // Main swept wings
+        hudCtx.fillStyle = '#cbd5e1';
+        hudCtx.strokeStyle = '#1e293b';
+        hudCtx.lineWidth = 1.2 * sc;
+        hudCtx.beginPath();
+        hudCtx.moveTo(pWRootF.x, pWRootF.y);
+        hudCtx.lineTo(pWL.x, pWL.y); hudCtx.lineTo(pWLE.x, pWLE.y);
+        hudCtx.lineTo(pWRootB.x, pWRootB.y);
+        hudCtx.lineTo(pWRE.x, pWRE.y); hudCtx.lineTo(pWR.x, pWR.y);
+        hudCtx.closePath();
+        hudCtx.fill(); hudCtx.stroke();
+
+        // Twin tail booms for C-119 Flying Boxcar OR standard tailplane for C-47 Dakota
+        if (isC119) {
+          for (const zSign of [-6.5, 6.5]) {
+            const bF = projL(5, 0, zSign), bB = projL(-17, 1.5, zSign), bFin = projL(-16, 5.5, zSign);
+            if (bF && bB) {
+              hudCtx.strokeStyle = '#334155'; hudCtx.lineWidth = 2.6 * sc;
+              hudCtx.beginPath(); hudCtx.moveTo(bF.x, bF.y); hudCtx.lineTo(bB.x, bB.y); hudCtx.stroke();
+              if (bFin) {
+                hudCtx.strokeStyle = '#ef4444'; hudCtx.lineWidth = 1.8 * sc;
+                hudCtx.beginPath(); hudCtx.moveTo(bB.x, bB.y); hudCtx.lineTo(bFin.x, bFin.y); hudCtx.stroke();
+              }
+            }
+          }
+          const hTL = projL(-16, 1.5, -6.5), hTR = projL(-16, 1.5, 6.5);
+          if (hTL && hTR) {
+            hudCtx.strokeStyle = '#94a3b8'; hudCtx.lineWidth = 2.2 * sc;
+            hudCtx.beginPath(); hudCtx.moveTo(hTL.x, hTL.y); hudCtx.lineTo(hTR.x, hTR.y); hudCtx.stroke();
+          }
+        } else {
+          const pTL = projL(-13, 0.5, -7), pTR = projL(-13, 0.5, 7), pFin = projL(-15, 5.5, 0);
+          if (pTL && pTR) {
+            hudCtx.strokeStyle = '#94a3b8'; hudCtx.lineWidth = 2.6 * sc;
+            hudCtx.beginPath(); hudCtx.moveTo(pTL.x, pTL.y); hudCtx.lineTo(pTR.x, pTR.y); hudCtx.stroke();
+          }
+          if (pFin) {
+            hudCtx.strokeStyle = '#2563eb'; hudCtx.lineWidth = 2.0 * sc;
+            hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pFin.x, pFin.y); hudCtx.stroke();
+          }
+        }
+
+        // Fuselage & cockpit windshield
+        hudCtx.strokeStyle = isC119 ? '#e2e8f0' : '#f1f5f9';
+        hudCtx.lineWidth = (isC119 ? 5.6 : 4.2) * sc;
+        hudCtx.lineCap = 'round';
+        hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pNose.x, pNose.y); hudCtx.stroke();
+        hudCtx.strokeStyle = '#0f172a'; hudCtx.lineWidth = 1.4 * sc;
+        hudCtx.beginPath(); hudCtx.moveTo(pTail.x, pTail.y); hudCtx.lineTo(pNose.x, pNose.y); hudCtx.stroke();
+
+        // Spinning twin engine propellers
+        for (const pz of [-6.8, 6.8]) {
+          const pProp = projL(7.5, 0.4, pz);
+          if (pProp) {
+            hudCtx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+            hudCtx.beginPath(); hudCtx.arc(pProp.x, pProp.y, 2.8 * sc, 0, Math.PI * 2); hudCtx.fill();
+          }
+        }
+
+        // French Air Force wing roundel badge (blue-white-red dot)
+        const pRnd = projL(-1, 0.7, 13);
+        if (pRnd) {
+          hudCtx.fillStyle = '#2563eb'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 2.3 * sc, 0, Math.PI * 2); hudCtx.fill();
+          hudCtx.fillStyle = '#ef4444'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 1.1 * sc, 0, Math.PI * 2); hudCtx.fill();
+        }
+
+        // Crisp floating aircraft label (with overlap avoidance between planes)
+        if (!compact && labelTxt) {
+          hudCtx.font = '700 9px sans-serif';
+          const tw = hudCtx.measureText(labelTxt).width;
+          const bw = tw + 10, bh = 14.5;
+          let bx = pNose.x - bw / 2, by = pNose.y - 23;
+          for (const ab of airLabelBoxes) {
+            if (bx < ab.x + ab.w + 3 && bx + bw + 3 > ab.x && by < ab.y + ab.h + 2 && by + bh + 2 > ab.y) {
+              by = ab.y - bh - 3;
+            }
+          }
+          airLabelBoxes.push({ x: bx, y: by, w: bw, h: bh });
+          hudCtx.fillStyle = 'rgba(8, 47, 73, 0.90)';
+          hudCtx.strokeStyle = '#38bdf8'; hudCtx.lineWidth = 1;
+          roundRect(hudCtx, bx, by, bw, bh, 3);
+          hudCtx.fill(); hudCtx.stroke();
+          hudCtx.fillStyle = '#e0f2fe'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+          hudCtx.fillText(labelTxt, bx + bw / 2, by + bh / 2 + 0.5);
+          hudCtx.textAlign = 'left';
+        }
+      };
+
+      // Flight 1: C-47 Dakota sweeping over Mường Thanh airstrip
+      const f1 = (timeSec * 0.11) % 1.0;
+      const f1Ang = f1 * Math.PI * 2;
+      const p1x = 268 + Math.cos(f1Ang) * 58, p1y = 395 + Math.sin(f1Ang) * 165;
+      drawFlyingPlane(p1x, p1y, 110, -Math.sin(f1Ang) * 58, Math.cos(f1Ang) * 165, false, '✈ C-47 Dakota');
+
+      // Flight 2: C-119 Flying Boxcar ("Hai thân") crossing East-West over A1 -> Mường Thanh
+      const f2 = (timeSec * 0.085 + 0.35) % 1.0;
+      const p2x = 510 - f2 * 390, p2y = 335 + Math.sin(f2 * Math.PI) * 145;
+      drawFlyingPlane(p2x, p2y, 144, -390, Math.cos(f2 * Math.PI) * Math.PI * 145, true, '✈ C-119 (2 thân)');
+
+      // Flight 3: C-47 Dakota circling South over Hồng Cúm (Isabelle)
+      const f3 = (timeSec * 0.10 + 0.65) % 1.0;
+      const f3Ang = f3 * Math.PI * 2;
+      const p3x = 305 + Math.cos(f3Ang) * 55, p3y = 815 + Math.sin(f3Ang) * 105;
+      drawFlyingPlane(p3x, p3y, 108, -Math.sin(f3Ang) * 55, Math.cos(f3Ang) * 105, false, '✈ C-47 (Hồng Cúm)');
+
+      // 3. Viet Minh 37mm Anti-Aircraft Tracer Streams & Sky Flak Bursts
+      const aaSites = [
+        { sx: 105, sy: 240, tx: p1x, ty: p1y, alt: 114 }, // Cao xạ 37mm Tây Bắc -> Flight 1
+        { sx: 495, sy: 385, tx: p2x, ty: p2y, alt: 134 }, // Phòng không Đông -> Flight 2 (C-119)
+        { sx: 175, sy: 765, tx: p3x, ty: p3y, alt: 108 }  // Cao xạ Nam -> Flight 3 (Hồng Cúm)
+      ];
+      for (let a = 0; a < aaSites.length; a++) {
+        const site = aaSites[a];
+        const sY = getDisplayY(site.sx, site.sy, state.zScale) + 5;
+        const tY = getDisplayY(site.tx, site.ty, state.zScale) + site.alt;
+        // 3 rapid-fire tracer bursts per battery
+        for (let b = 0; b < 3; b++) {
+          const u = (timeSec * 1.45 + a * 0.37 + b * 0.33) % 1.0;
+          if (u < 0.72) {
+            const p0 = u / 0.72;
+            const pTail = Math.max(0, p0 - 0.16);
+            const wx0 = site.sx + (site.tx - site.sx) * pTail - 300;
+            const wy0 = sY + (tY - sY) * pTail;
+            const wz0 = site.sy + (site.ty - site.sy) * pTail - 500;
+            const wx1 = site.sx + (site.tx - site.sx) * p0 - 300;
+            const wy1 = sY + (tY - sY) * p0;
+            const wz1 = site.sy + (site.ty - site.sy) * p0 - 500;
+            const pt0 = projectPoint(vpMat, wx0, wy0, wz0, vx, vy, vw, vh);
+            const pt1 = projectPoint(vpMat, wx1, wy1, wz1, vx, vy, vw, vh);
+            if (pt0 && pt1) {
+              hudCtx.strokeStyle = 'rgba(249, 115, 22, 0.92)';
+              hudCtx.lineWidth = (compact ? 1.4 : 2.1);
+              hudCtx.beginPath(); hudCtx.moveTo(pt0.x, pt0.y); hudCtx.lineTo(pt1.x, pt1.y); hudCtx.stroke();
+              hudCtx.fillStyle = '#fef08a';
+              hudCtx.beginPath(); hudCtx.arc(pt1.x, pt1.y, 1.8 * sc, 0, Math.PI * 2); hudCtx.fill();
+            }
+          } else {
+            // Sky flak explosion puff near aircraft altitude
+            const e = (u - 0.72) / 0.28;
+            const jx = Math.sin(a * 11 + b * 7 + Math.floor(timeSec * 1.45)) * 18;
+            const jz = Math.cos(a * 13 + b * 5 + Math.floor(timeSec * 1.45)) * 18;
+            const pFlak = projectPoint(vpMat, site.tx + jx - 300, tY + 4, site.ty + jz - 500, vx, vy, vw, vh);
+            if (pFlak) {
+              const rFlak = (7 + e * 12) * sc;
+              hudCtx.fillStyle = `rgba(148, 163, 184, ${(1 - e) * 0.55})`;
+              hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak, 0, Math.PI * 2); hudCtx.fill();
+              if (e < 0.45) {
+                hudCtx.fillStyle = `rgba(251, 146, 60, ${(0.45 - e) * 1.9})`;
+                hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak * 0.48, 0, Math.PI * 2); hudCtx.fill();
+              }
+            }
+          }
+        }
+      }
+    }
+
     // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single interactive mode)
     if (!compact && !state.inWelcomeMode) {
       const cx = vx + vw - 34, cy = vy + 36;
@@ -3294,7 +3553,8 @@
     all: 'Kính chào quý đại biểu đến với sa bàn Chiến dịch Điện Biên Phủ năm 1954, kích thước 600 nhân 1000 milimét, tỷ lệ 1 chia 15 nghìn. Trong 56 ngày đêm khoét núi, ngủ hầm, mưa dầm, cơm vắt, quân và dân ta đã đập tan tập đoàn cứ điểm mạnh nhất Đông Dương gồm 3 phân khu, 49 cứ điểm của thực dân Pháp trong lòng chảo Mường Thanh, làm nên chiến thắng lừng lẫy năm châu, chấn động địa cầu.',
     1: 'Đợt tiến công thứ nhất, từ ngày 13 tháng 3 đến ngày 17 tháng 3 năm 1954. Pháo binh Đại đoàn 351 từ các hầm pháo khoét sâu trong sườn núi Đông Bắc và Tây Bắc đồng loạt khai hỏa. Quân ta tiêu diệt hoàn toàn cụm cứ điểm Him Lam đêm 13 tháng 3, Đồi Độc Lập rạng sáng 15 tháng 3, và bức hàng Bản Kéo ngày 17 tháng 3, đập tan toàn bộ Phân khu Bắc, mở toang cánh cửa vào lòng chảo Mường Thanh.',
     2: 'Đợt tiến công thứ hai, từ ngày 30 tháng 3 đến ngày 26 tháng 4 năm 1954. Quân ta đồng loạt đánh chiếm dãy đồi chiến lược phía Đông gồm E1, D1, D2 và giằng co ác liệt tại C1, Đồi A1. Đồng thời, bộ đội ta đào hơn 200 kilômét giao thông hào vây lấn, cắt đôi Sân bay Mường Thanh, triệt hoàn toàn con đường tiếp tế đường không của địch.',
-    3: 'Đợt tiến công thứ ba, từ ngày 1 tháng 5 đến ngày 7 tháng 5 năm 1954. Đúng 20 giờ 30 phút đêm 6 tháng 5, khối bộc phá 960 kilôgam đặt qua đường hầm 49 mét nổ tung trên Đồi A1, phát hiệu lệnh tổng công kích. Chiều ngày 7 tháng 5, quân ta vượt Cầu Mường Thanh đánh thẳng vào Hầm Đờ Cát, bắt sống tướng Đờ Cát cùng toàn bộ Bộ tham mưu lúc 17 giờ 30 phút, và thu phục Phân khu Hồng Cúm trong đêm, kết thúc toàn thắng chiến dịch.'
+    3: 'Đợt tiến công thứ ba, từ ngày 1 tháng 5 đến ngày 7 tháng 5 năm 1954. Đúng 20 giờ 30 phút đêm 6 tháng 5, khối bộc phá 960 kilôgam đặt qua đường hầm 49 mét nổ tung trên Đồi A1, phát hiệu lệnh tổng công kích. Chiều ngày 7 tháng 5, quân ta vượt Cầu Mường Thanh đánh thẳng vào Hầm Đờ Cát, bắt sống tướng Đờ Cát cùng toàn bộ Bộ tham mưu lúc 17 giờ 30 phút, và thu phục Phân khu Hồng Cúm trong đêm, kết thúc toàn thắng chiến dịch.',
+    airbridge: 'Mô phỏng cầu hàng không Điện Biên Phủ năm 1954. Từ Gia Lâm và Cát Bi, Pháp cùng Mỹ huy động hàng trăm lượt máy bay vận tải C-47 và C-119 thả 150 đến 200 tấn hàng mỗi ngày. Khi sân bay Mường Thanh bị pháo binh và chiến hào ta cắt đứt từ cuối tháng 3, máy bay địch buộc phải bay cao tránh lưới lửa cao xạ 37 milimét, khiến nhiều kiện dù tiếp tế rơi lạc sang trận địa ta và 62 máy bay địch bị bắn rơi, phá hủy.'
   };
 
   let audioEnabled = true;
@@ -3405,7 +3665,7 @@
     // 1. Immediately stop background music & cancel any previous narration!
     stopSoftMusic();
     isSpeaking = true;
-    const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)' };
+    const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)', airbridge: 'Cầu hàng không 1954' };
     setAudioStatus(`🎙 Đang đọc thuyết minh: ${labels[phaseKey] || 'Toàn sa bàn'}...`, true);
 
     if ('speechSynthesis' in window) {
@@ -3522,6 +3782,43 @@
       rebuildPropsGeometry();
     }
   });
+  function updateAirBridgeUI() {
+    const btn = document.getElementById('btnAirBridge');
+    const chk = document.getElementById('chkAirBridge');
+    if (chk) chk.checked = state.showAirBridge;
+    if (btn) {
+      btn.className = state.showAirBridge
+        ? 'px-2 py-1 rounded border font-semibold transition-colors border-cyan-300 bg-cyan-500 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.45)]'
+        : 'px-2 py-1 rounded border border-cyan-500/60 bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 font-medium transition-colors';
+    }
+  }
+  function setAirBridge(on, fromButton) {
+    state.showAirBridge = Boolean(on);
+    if (state.showAirBridge) {
+      let needRebuild = false;
+      if (!state.showAirfield3D) {
+        state.showAirfield3D = true;
+        const elA = document.getElementById('chkAirfield3D'); if (elA) elA.checked = true;
+        needRebuild = true;
+      }
+      if (!state.showArtilleryBunkers) {
+        state.showArtilleryBunkers = true;
+        const elB = document.getElementById('chkArtilleryBunkers'); if (elB) elB.checked = true;
+        needRebuild = true;
+      }
+      if (needRebuild) rebuildPropsGeometry();
+      if (fromButton) {
+        if (state.viewMode !== 'single') setViewMode('single');
+        state.autoRotate = false; updateAutoRotateBtn();
+        state.targetCam = { ...PRESETS.airbridge };
+        document.getElementById('phaseDesc').textContent = 'Cầu hàng không Điện Biên Phủ (1954): Máy bay vận tải C-47 & C-119 thả 150–200 tấn dù tiếp tế/ngày từ Gia Lâm, Cát Bi. Khi sân bay Mường Thanh bị cắt, máy bay phải bay cao tránh pháo cao xạ 37mm, nhiều dù rơi lạc sang trận địa ta và 62 máy bay địch bị bắn rơi.';
+        speakNarration('airbridge');
+      }
+    }
+    updateAirBridgeUI();
+  }
+  document.getElementById('btnAirBridge').addEventListener('click', () => setAirBridge(!state.showAirBridge, true));
+  document.getElementById('chkAirBridge').addEventListener('change', e => setAirBridge(e.target.checked, false));
   bindToggle('chkScreen35', 'showScreen35', true);
   bindToggle('chkHistoryExtra', 'showHistoryExtra', true);
   bindToggle('chkBunkersWire', 'showBunkersWire', true);
@@ -3535,6 +3832,7 @@
     ['chkAirfield3D', 'showAirfield3D', true],
     ['chkArtilleryBunkers', 'showArtilleryBunkers', true],
     ['chkArtilleryFire', 'showArtilleryFire', false],
+    ['chkAirBridge', 'showAirBridge', false],
     ['chkScreen35', 'showScreen35', false],
     ['chkHistoryExtra', 'showHistoryExtra', false],
     ['chkBunkersWire', 'showBunkersWire', true],
@@ -3549,6 +3847,7 @@
       const el = document.getElementById(id);
       if (el) el.checked = defVal;
     }
+    updateAirBridgeUI();
     rebuildPropsGeometry();
   });
   document.getElementById('btnLayersAll').addEventListener('click', () => {
@@ -3557,6 +3856,7 @@
       const el = document.getElementById(id);
       if (el) el.checked = true;
     }
+    updateAirBridgeUI();
     rebuildPropsGeometry();
   });
   document.getElementById('btnFocusSelected').addEventListener('click', () => selectLandmark(state.selectedId, true));
@@ -3578,6 +3878,7 @@
       const el = document.getElementById(id);
       if (el) el.checked = defVal;
     }
+    updateAirBridgeUI();
     rebuildPropsGeometry();
     state.targetCam = { ...PRESETS.overview };
     resizeCanvases();

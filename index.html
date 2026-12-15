@@ -143,6 +143,7 @@
           <div id="audioStatusBar" class="text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate">
             🎵 Nhạc nền: Chiến thắng Điện Biên (Không lời)
           </div>
+          <audio id="introAudio" src="intro_gioi_thieu.mp3" loop preload="auto"></audio>
           <audio id="bgmAudio" src="0001_chien_thang_dien_bien_nhac_hieu_khong_loi.mp3" loop preload="auto"></audio>
           <div class="grid grid-cols-2 gap-1.5 text-xs">
             <button data-phase="all" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">1. Toàn sa bàn</button>
@@ -3094,11 +3095,24 @@
     osc.stop(now + 2.3);
   }
 
+  const introAudio = document.getElementById('introAudio');
+  if (introAudio) introAudio.volume = 0.55;
   const bgmAudio = document.getElementById('bgmAudio');
   if (bgmAudio) bgmAudio.volume = 0.35;
 
+  function startIntroMusic() {
+    if (!audioEnabled || !state.inWelcomeMode || !introAudio) return;
+    stopSoftMusic();
+    introAudio.play().catch(() => {});
+  }
+  function stopIntroMusic() {
+    if (introAudio && !introAudio.paused) introAudio.pause();
+    if (introAudio) introAudio.currentTime = 0;
+  }
+
   function startSoftMusic() {
     if (!audioEnabled) return;
+    stopIntroMusic();
     stopSoftMusic();
     isSpeaking = false;
     if (bgmAudio) {
@@ -3163,14 +3177,20 @@
     }
   });
 
-  // Start soft music on first user click on canvas (browser autoplay friendly)
+  // Auto-start intro music on Welcome Showcase load (and unlock cleanly on first tap/click if browser blocks autoplay)
   let firstGestureDone = false;
-  document.addEventListener('pointerdown', () => {
-    if (!firstGestureDone && audioEnabled && !isSpeaking) {
+  startIntroMusic();
+  const unlockAudioOnGesture = () => {
+    if (!audioEnabled) return;
+    if (state.inWelcomeMode) {
+      if (introAudio && introAudio.paused) startIntroMusic();
+    } else if (!firstGestureDone && !isSpeaking) {
       firstGestureDone = true;
       startSoftMusic();
     }
-  }, { once: true });
+  };
+  document.addEventListener('pointerdown', unlockAudioOnGesture);
+  document.addEventListener('keydown', unlockAudioOnGesture, { once: true });
 
   document.querySelectorAll('.phase-btn').forEach(btn => btn.addEventListener('click', () => {
     firstGestureDone = true;
@@ -3250,6 +3270,7 @@
   document.getElementById('btnEnterInteractive').addEventListener('click', () => {
     state.inWelcomeMode = false;
     state.autoRotate = false;
+    stopIntroMusic();
     updateAutoRotateBtn();
     document.getElementById('welcomeOverlay').classList.add('hidden');
     const hdr = document.getElementById('appHeader');

@@ -3209,6 +3209,7 @@
   // Continuous loop on Welcome Showcase load + instant unmute on any interaction
   let firstGestureDone = false;
   startIntroMusic();
+  window.addEventListener('load', () => { if (state.inWelcomeMode && audioEnabled && (introAudio.paused || introAudio.muted)) startIntroMusic(); });
   window.addEventListener('pageshow', () => { if (state.inWelcomeMode) startIntroMusic(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.inWelcomeMode && audioEnabled) startIntroMusic();

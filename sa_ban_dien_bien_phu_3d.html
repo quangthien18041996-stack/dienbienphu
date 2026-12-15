@@ -40,7 +40,7 @@
       height: 100%;
       display: block;
     }
-    #hudCanvas { pointer-events: none; }
+    #bgCanvas, #hudCanvas { pointer-events: none; }
     .custom-scroll::-webkit-scrollbar { width: 6px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
@@ -82,6 +82,7 @@
         <button data-preset="south" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Hồng Cúm</button>
         <button data-preset="side" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Mặt cắt T–Đ</button>
         <button id="btnAutoRotate" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors" title="Tự động xoay 360°">↻ Xoay</button>
+        <button id="btnBgTheme" class="px-2 py-1 rounded border border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 font-medium transition-colors" title="Đổi phông nền phía sau sa bàn">🏔 Phông: Núi Tây Bắc</button>
       </div>
     </div>
   </header>
@@ -90,6 +91,7 @@
   <div class="flex flex-1 min-h-0 overflow-hidden">
     <main class="flex-1 relative min-w-0 min-h-0">
       <div id="viewportContainer" class="canvas-stack cursor-grab active:cursor-grabbing">
+        <canvas id="bgCanvas"></canvas>
         <canvas id="glCanvas"></canvas>
         <canvas id="hudCanvas"></canvas>
       </div>
@@ -505,16 +507,18 @@
     return { x: vx + (ndcX * 0.5 + 0.5) * vw, y: vy + (1 - (ndcY * 0.5 + 0.5)) * vh, depth: ndcZ };
   }
 
+  const bgCanvas = document.getElementById('bgCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
   const glCanvas = document.getElementById('glCanvas');
   const hudCanvas = document.getElementById('hudCanvas');
   const hudCtx = hudCanvas.getContext('2d');
   let gl = null;
   try {
-    gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
-      || glCanvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
-      || glCanvas.getContext('webgl', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false })
-      || glCanvas.getContext('webgl2', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false })
-      || glCanvas.getContext('experimental-webgl', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false });
+    gl = glCanvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl', { antialias: false, alpha: true, failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl2', { antialias: false, alpha: true, failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('experimental-webgl', { antialias: false, alpha: true, failIfMajorPerformanceCaveat: false });
   } catch (e) { gl = null; }
 
   let glContextLost = !gl;
@@ -1580,6 +1584,7 @@
     selectedId: 'muongthanh',
     cam: { yaw: -0.40, pitch: 0.78, dist: 1620, tx: 0, ty: -18, tz: 60 },
     targetCam: null,
+    bgTheme: 'museum',
     isLight: false
   };
 
@@ -1612,7 +1617,7 @@
     return mat4Mul(mat4Perspective(42 * Math.PI / 180, aspect, 10, 6000), mat4LookAt([ex, ey, ez], [cam.tx, cam.ty, cam.tz], up));
   }
 
-  function updateTheme() { state.isLight = document.documentElement.classList.contains('light'); }
+  function updateTheme() { state.isLight = state.bgTheme === 'light' || document.documentElement.classList.contains('light'); }
   updateTheme();
   window.addEventListener('themechange', updateTheme);
 
@@ -1936,8 +1941,6 @@
   function renderSoftwareViewportToCtx(ctx, vpMat, vx, vy, vw, vh, highQuality) {
     ctx.save();
     ctx.beginPath(); ctx.rect(vx, vy, vw, vh); ctx.clip();
-    ctx.fillStyle = state.isLight ? '#eaf0f5' : '#141923';
-    ctx.fillRect(vx, vy, vw, vh);
 
     const quads = [];
     const pushSoftQuad = (w0, w1, w2, w3, col0, col2) => {
@@ -2100,19 +2103,8 @@
       softU32 = new Uint32Array(softImgData.data.buffer);
     }
     softZBuf.fill(1.0);
-    // Subtle studio gradient background (#0f172a center -> #0a0f1a edges)
-    if (state.isLight) {
-      softU32.fill(0xfff5f0ea);
-    } else {
-      for (let py = 0; py < rh; py++) {
-        const ty = py / rh;
-        const glow = 1 - Math.abs(ty - 0.45) * 1.25;
-        const rC = Math.round(11 + 10 * Math.max(0, glow));
-        const gC = Math.round(16 + 13 * Math.max(0, glow));
-        const bC = Math.round(26 + 18 * Math.max(0, glow));
-        softU32.fill((255 << 24) | (bC << 16) | (gC << 8) | rC, py * rw, (py + 1) * rw);
-      }
-    }
+    // Transparent canvas so cached stage/mountain backdrop on bgCanvas shows cleanly behind 3D diorama
+    softU32.fill(0);
 
     const zbuf = softZBuf, u32 = softU32;
     const drawTriZ = (x0, y0, z0, r0, g0, b0, x1, y1, z1, r1, g1, b1, x2, y2, z2, r2, g2, b2) => {
@@ -2335,6 +2327,7 @@
       if (softCacheKey !== key) {
         const sctx = softCacheCanvas.getContext('2d');
         sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sctx.clearRect(0, 0, vw, vh);
         rasterizeSoftZBuffer(sctx, vpMat, vw, vh, false, camObj);
         softCacheKey = key;
       }
@@ -2353,8 +2346,7 @@
       gl.viewport(vx * dpr, glY, vw * dpr, vh * dpr);
       gl.scissor(vx * dpr, glY, vw * dpr, vh * dpr);
 
-      if (state.isLight) gl.clearColor(0.92, 0.94, 0.96, 1.0);
-      else gl.clearColor(0.08, 0.10, 0.14, 1.0);
+      gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       gl.useProgram(prog);
@@ -2811,14 +2803,191 @@
     hudCtx.restore();
   }
 
+  let bgNeedsRedraw = true;
+  function drawStageBackground(w, h, dpr) {
+    bgCtx.save();
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const horizonY = h * 0.44;
+    const isQuad = state.viewMode === 'quad';
+
+    if (state.bgTheme === 'light') {
+      // Clean Gallery / Classroom Projector Light Mode
+      const skyG = bgCtx.createLinearGradient(0, 0, 0, h);
+      skyG.addColorStop(0, '#f7f3eb');
+      skyG.addColorStop(0.45, '#ebe3d5');
+      skyG.addColorStop(1, '#d8cebc');
+      bgCtx.fillStyle = skyG;
+      bgCtx.fillRect(0, 0, w, h);
+
+      if (!isQuad) {
+        // Subtle distant Northwest ridge silhouettes in warm muted slate
+        const drawLightRidge = (pts, fill) => {
+          bgCtx.beginPath();
+          bgCtx.moveTo(0, horizonY + 25);
+          for (const [px, py] of pts) bgCtx.lineTo(px * w, py * h);
+          bgCtx.lineTo(w, horizonY + 25);
+          bgCtx.closePath();
+          bgCtx.fillStyle = fill;
+          bgCtx.fill();
+        };
+        drawLightRidge([[0, 0.40], [0.14, 0.33], [0.27, 0.37], [0.42, 0.30], [0.58, 0.36], [0.74, 0.31], [0.89, 0.37], [1, 0.34]], 'rgba(120, 113, 108, 0.13)');
+        drawLightRidge([[0, 0.43], [0.11, 0.38], [0.25, 0.41], [0.38, 0.36], [0.52, 0.40], [0.68, 0.35], [0.83, 0.40], [1, 0.38]], 'rgba(100, 116, 139, 0.16)');
+        // Soft gallery floor drop glow beneath table
+        const sh = bgCtx.createRadialGradient(w * 0.5, h * 0.62, w * 0.04, w * 0.5, h * 0.62, w * 0.42);
+        sh.addColorStop(0, 'rgba(71, 56, 38, 0.18)');
+        sh.addColorStop(0.6, 'rgba(71, 56, 38, 0.06)');
+        sh.addColorStop(1, 'rgba(71, 56, 38, 0)');
+        bgCtx.fillStyle = sh;
+        bgCtx.fillRect(0, h * 0.3, w, h * 0.7);
+      }
+    } else if (state.bgTheme === 'tactical') {
+      // Tactical Military Staff Map Blueprint (1954)
+      const bp = bgCtx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.72);
+      bp.addColorStop(0, '#102e47');
+      bp.addColorStop(0.55, '#0a1f33');
+      bp.addColorStop(1, '#05111d');
+      bgCtx.fillStyle = bp;
+      bgCtx.fillRect(0, 0, w, h);
+
+      // Fine military grid + major sectors
+      bgCtx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
+      bgCtx.lineWidth = 1;
+      for (let gx = (w * 0.5) % 44; gx < w; gx += 44) {
+        bgCtx.beginPath(); bgCtx.moveTo(gx, 0); bgCtx.lineTo(gx, h); bgCtx.stroke();
+      }
+      for (let gy = (h * 0.5) % 44; gy < h; gy += 44) {
+        bgCtx.beginPath(); bgCtx.moveTo(0, gy); bgCtx.lineTo(w, gy); bgCtx.stroke();
+      }
+      bgCtx.strokeStyle = 'rgba(245, 158, 11, 0.09)';
+      for (let gx = (w * 0.5) % 176; gx < w; gx += 176) {
+        bgCtx.beginPath(); bgCtx.moveTo(gx, 0); bgCtx.lineTo(gx, h); bgCtx.stroke();
+      }
+      for (let gy = (h * 0.5) % 176; gy < h; gy += 176) {
+        bgCtx.beginPath(); bgCtx.moveTo(0, gy); bgCtx.lineTo(w, gy); bgCtx.stroke();
+      }
+      if (!isQuad) {
+        for (const rMul of [0.22, 0.35, 0.48]) {
+          bgCtx.strokeStyle = rMul === 0.35 ? 'rgba(245, 158, 11, 0.11)' : 'rgba(56, 189, 248, 0.08)';
+          bgCtx.setLineDash(rMul === 0.35 ? [6, 6] : []);
+          bgCtx.beginPath(); bgCtx.arc(w * 0.5, h * 0.52, Math.min(w, h) * rMul, 0, Math.PI * 2); bgCtx.stroke();
+        }
+        bgCtx.setLineDash([]);
+      }
+    } else {
+      // Option 2 (Default): Atmospheric Dawn Sky & Layered Northwest Vietnam Mountain Ridges
+      const skyG = bgCtx.createLinearGradient(0, 0, 0, h);
+      skyG.addColorStop(0, '#070e1c');
+      skyG.addColorStop(0.22, '#10213b');
+      skyG.addColorStop(0.41, '#1f395c');
+      skyG.addColorStop(0.48, '#294366');
+      skyG.addColorStop(0.56, '#142238');
+      skyG.addColorStop(1, '#070d18');
+      bgCtx.fillStyle = skyG;
+      bgCtx.fillRect(0, 0, w, h);
+
+      if (!isQuad) {
+        // Warm sunrise glow rising behind the distant Northwest mountain range
+        const dawn = bgCtx.createRadialGradient(w * 0.5, horizonY * 0.96, 12, w * 0.5, horizonY * 0.96, w * 0.58);
+        dawn.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
+        dawn.addColorStop(0.32, 'rgba(245, 158, 11, 0.12)');
+        dawn.addColorStop(0.68, 'rgba(56, 189, 248, 0.08)');
+        dawn.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        bgCtx.fillStyle = dawn;
+        bgCtx.fillRect(0, 0, w, horizonY + 110);
+
+        // Faint upper sky stars
+        for (let i = 0; i < 20; i++) {
+          const sx = ((Math.sin(i * 19.73) * 43758.5) % 1 + 1) % 1 * w;
+          const sy = ((Math.sin(i * 73.11) * 19384.2) % 1 + 1) % 1 * (horizonY * 0.58);
+          bgCtx.fillStyle = `rgba(226, 232, 240, ${0.12 + (i % 4) * 0.05})`;
+          bgCtx.beginPath(); bgCtx.arc(sx, sy, (i % 3 === 0) ? 1.2 : 0.8, 0, Math.PI * 2); bgCtx.fill();
+        }
+
+        // 4 organic misty Northwest mountain ridges filling smoothly down to the bottom (no horizontal seam)
+        const drawOrganicRidge = (baseYFrac, ampFrac, seed, phases, fill, glowRim) => {
+          const steps = 96;
+          bgCtx.beginPath();
+          bgCtx.moveTo(0, h);
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const n = Math.sin(u * phases[0] + seed) * 0.50
+                    + Math.sin(u * phases[1] + seed * 1.7) * 0.28
+                    + Math.sin(u * phases[2] + seed * 2.9) * 0.14
+                    + Math.cos(u * phases[3] + seed * 0.6) * 0.08;
+            // Slightly dip toward center so diorama peeks between majestic flanking peaks
+            const valleyDip = Math.exp(-Math.pow((u - 0.5) / 0.28, 2)) * 0.025;
+            const py = (baseYFrac + valleyDip - n * ampFrac) * h;
+            bgCtx.lineTo(u * w, py);
+          }
+          bgCtx.lineTo(w, h);
+          bgCtx.closePath();
+          bgCtx.fillStyle = fill;
+          bgCtx.fill();
+          if (glowRim) {
+            bgCtx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const u = i / steps;
+              const n = Math.sin(u * phases[0] + seed) * 0.50
+                      + Math.sin(u * phases[1] + seed * 1.7) * 0.28
+                      + Math.sin(u * phases[2] + seed * 2.9) * 0.14
+                      + Math.cos(u * phases[3] + seed * 0.6) * 0.08;
+              const valleyDip = Math.exp(-Math.pow((u - 0.5) / 0.28, 2)) * 0.025;
+              const py = (baseYFrac + valleyDip - n * ampFrac) * h;
+              if (i === 0) bgCtx.moveTo(0, py); else bgCtx.lineTo(u * w, py);
+            }
+            bgCtx.strokeStyle = glowRim;
+            bgCtx.lineWidth = 1.2;
+            bgCtx.stroke();
+          }
+        };
+        const drawMist = (yCenter, span, col) => {
+          const m = bgCtx.createLinearGradient(0, yCenter - span, 0, yCenter + span);
+          m.addColorStop(0, 'rgba(30, 53, 85, 0)');
+          m.addColorStop(0.5, col);
+          m.addColorStop(1, 'rgba(12, 20, 35, 0)');
+          bgCtx.fillStyle = m;
+          bgCtx.fillRect(0, yCenter - span, w, span * 2);
+        };
+
+        drawOrganicRidge(0.32, 0.055, 0.4, [7.2, 15.1, 29.3, 47.0], 'rgba(30, 52, 84, 0.72)', 'rgba(251, 191, 36, 0.18)');
+        drawMist(h * 0.36, 36, 'rgba(148, 185, 224, 0.11)');
+        drawOrganicRidge(0.37, 0.048, 2.1, [8.6, 18.4, 33.7, 53.0], 'rgba(19, 36, 61, 0.90)', 'rgba(186, 210, 238, 0.10)');
+        drawMist(h * 0.41, 42, 'rgba(96, 134, 178, 0.14)');
+        drawOrganicRidge(0.42, 0.040, 4.3, [9.5, 21.2, 39.1, 61.0], 'rgba(12, 23, 41, 0.97)', null);
+
+        // Seamless vertical valley mist fading into deep night-slate below the ridges
+        const floorFade = bgCtx.createLinearGradient(0, h * 0.43, 0, h);
+        floorFade.addColorStop(0, 'rgba(11, 20, 36, 0)');
+        floorFade.addColorStop(0.28, 'rgba(9, 17, 31, 0.72)');
+        floorFade.addColorStop(1, '#060b14');
+        bgCtx.fillStyle = floorFade;
+        bgCtx.fillRect(0, h * 0.43, w, h * 0.57);
+
+        // Soft valley atmospheric halo cradling the 3D diorama
+        const halo = bgCtx.createRadialGradient(w * 0.5, h * 0.53, w * 0.05, w * 0.5, h * 0.53, w * 0.44);
+        halo.addColorStop(0, 'rgba(56, 130, 210, 0.18)');
+        halo.addColorStop(0.5, 'rgba(245, 158, 11, 0.06)');
+        halo.addColorStop(1, 'rgba(7, 13, 24, 0)');
+        bgCtx.fillStyle = halo;
+        bgCtx.fillRect(0, h * 0.15, w, h * 0.85);
+      }
+    }
+    bgCtx.restore();
+    bgNeedsRedraw = false;
+  }
+
   function resizeCanvases() {
     const container = document.getElementById('viewportContainer');
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    if (glCanvas.width !== Math.floor(w * dpr) || glCanvas.height !== Math.floor(h * dpr)) {
-      glCanvas.width = Math.floor(w * dpr); glCanvas.height = Math.floor(h * dpr);
-      hudCanvas.width = Math.floor(w * dpr); hudCanvas.height = Math.floor(h * dpr);
+    const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
+    if (glCanvas.width !== pw || glCanvas.height !== ph) {
+      bgCanvas.width = pw; bgCanvas.height = ph;
+      glCanvas.width = pw; glCanvas.height = ph;
+      hudCanvas.width = pw; hudCanvas.height = ph;
+      bgNeedsRedraw = true;
     }
+    if (bgNeedsRedraw) drawStageBackground(w, h, dpr);
     return { w, h, dpr };
   }
 
@@ -3019,6 +3188,7 @@
       b1.className = 'px-2.5 py-1 rounded font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
       pBar.style.opacity = '0.45'; pBar.style.pointerEvents = 'none';
     }
+    bgNeedsRedraw = true;
   }
   function updateAutoRotateBtn() {
     document.getElementById('btnAutoRotate').className = state.autoRotate
@@ -3050,6 +3220,20 @@
   }));
   document.getElementById('btnAutoRotate').addEventListener('click', () => {
     state.autoRotate = !state.autoRotate; if (state.autoRotate) state.targetCam = null; updateAutoRotateBtn();
+  });
+  const BG_THEMES = [
+    ['museum', '🏔 Phông: Núi Tây Bắc'],
+    ['tactical', '🗺 Phông: Bản đồ 1954'],
+    ['light', '☀ Phông: Phòng sáng']
+  ];
+  document.getElementById('btnBgTheme').addEventListener('click', () => {
+    const cur = BG_THEMES.findIndex(t => t[0] === state.bgTheme);
+    const next = BG_THEMES[(cur + 1) % BG_THEMES.length];
+    state.bgTheme = next[0];
+    document.getElementById('btnBgTheme').textContent = next[1];
+    updateTheme();
+    bgNeedsRedraw = true;
+    softCacheKey = '';
   });
   // =========================================================================
   // 10. LIVE SOFT AMBIENT MUSIC (Web Audio API) + VIETNAMESE NARRATION (TTS)

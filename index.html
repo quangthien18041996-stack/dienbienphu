@@ -1766,6 +1766,90 @@
     ctx.restore();
   }
 
+  // Razor-sharp Vector 3D Overlay for Runways + C-47 Dakota (prevents blur when spinning or zoomed out!)
+  function drawSharpAirfieldOverlay(ctx, vpMat, cxMm, cyMm, L, W, H, angRad, ps, vx, vy, vw, vh) {
+    const cx = cxMm - 300, cz = cyMm - 500;
+    const yDeck = getDisplayY(cxMm, cyMm, state.zScale) + 0.4 + H;
+    const c = Math.cos(angRad), s = Math.sin(angRad);
+    const toW = (lx, ly, lz) => [cx + lx * c - lz * s, yDeck + ly, cz + lx * s + lz * c];
+    const pTL = projectPoint(vpMat, ...toW(-W / 2, 0.25, -L / 2), vx, vy, vw, vh);
+    const pTR = projectPoint(vpMat, ...toW( W / 2, 0.25, -L / 2), vx, vy, vw, vh);
+    const pBL = projectPoint(vpMat, ...toW(-W / 2, 0.25,  L / 2), vx, vy, vw, vh);
+    if (!pTL || !pTR || !pBL) return;
+
+    // 1. Crisp Runway Deck + White Markings via Affine Transform
+    const rwPx = 64, rlPx = Math.round(64 * L / W);
+    ctx.save();
+    ctx.transform((pTR.x - pTL.x) / rwPx, (pTR.y - pTL.y) / rwPx, (pBL.x - pTL.x) / rlPx, (pBL.y - pTL.y) / rlPx, pTL.x, pTL.y);
+    ctx.fillStyle = '#24282f';
+    ctx.fillRect(0, 0, rwPx, rlPx);
+    // PSP ribs
+    ctx.fillStyle = '#313740';
+    const ribs = Math.floor(L / 6);
+    for (let i = 1; i < ribs; i++) ctx.fillRect(3, (i / ribs) * rlPx, rwPx - 6, 1.5);
+    // White side borders
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(2.5, 4, 2.2, rlPx - 8);
+    ctx.fillRect(rwPx - 4.7, 4, 2.2, rlPx - 8);
+    // Threshold piano keys at both ends
+    for (const ey of [6, rlPx - 18]) {
+      for (const kx of [9, 19, rwPx - 23, rwPx - 13]) ctx.fillRect(kx, ey, 4.2, 12);
+    }
+    // Center dashed line
+    const dashes = Math.floor((L - 22) / 11);
+    for (let i = 0; i < dashes; i++) {
+      const dy = 22 + ((i + 0.5) / dashes) * (rlPx - 44);
+      ctx.fillRect(rwPx / 2 - 1.3, dy - 4.5, 2.6, 9);
+    }
+    ctx.restore();
+
+    // 2. Crisp 3D-Projected C-47 Dakota Airplane on top of the runway
+    const pr = (lx, ly, lz) => projectPoint(vpMat, ...toW(lx, ly, lz), vx, vy, vw, vh);
+    const fY = 5.0 * ps;
+    const nose = pr(0, fY, -13.2 * ps), tail = pr(0, fY, 14.0 * ps);
+    const wL0 = pr(0, fY - 0.5 * ps, -6.2 * ps), wL1 = pr(-19.0 * ps, fY, -1.2 * ps), wL2 = pr(-19.0 * ps, fY, 2.2 * ps), wL3 = pr(0, fY - 0.5 * ps, 1.2 * ps);
+    const wR0 = pr(0, fY - 0.5 * ps, -6.2 * ps), wR1 = pr( 19.0 * ps, fY, -1.2 * ps), wR2 = pr( 19.0 * ps, fY, 2.2 * ps), wR3 = pr(0, fY - 0.5 * ps, 1.2 * ps);
+    const tL1 = pr(-7.2 * ps, fY + 0.4 * ps, 11.2 * ps), tL2 = pr(-7.2 * ps, fY + 0.4 * ps, 13.5 * ps);
+    const tR1 = pr( 7.2 * ps, fY + 0.4 * ps, 11.2 * ps), tR2 = pr( 7.2 * ps, fY + 0.4 * ps, 13.5 * ps);
+    const tC0 = pr(0, fY + 0.4 * ps, 9.6 * ps), tC1 = pr(0, fY + 0.4 * ps, 13.6 * ps);
+    if (!nose || !tail || !wL1 || !wR1 || !tL1 || !tR1 || !tC0 || !tC1) return;
+
+    // Wings + tailplane
+    ctx.fillStyle = '#3b5d42';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.0;
+    for (const poly of [[wL0, wL1, wL2, wL3], [wR0, wR1, wR2, wR3], [tC0, tL1, tL2, tC1], [tC0, tR1, tR2, tC1]]) {
+      if (poly.some(p => !p)) continue;
+      ctx.beginPath(); ctx.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // Twin engines
+    for (const sx of [-6.4 * ps, 6.4 * ps]) {
+      const eF = pr(sx, fY - 0.8 * ps, -8.8 * ps), eB = pr(sx, fY - 0.8 * ps, 0);
+      if (eF && eB) {
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = Math.max(2.2, 2.8 * ps); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(eF.x, eF.y); ctx.lineTo(eB.x, eB.y); ctx.stroke();
+      }
+    }
+    // Fuselage + cockpit + vertical fin
+    const fLen = Math.hypot(tail.x - nose.x, tail.y - nose.y);
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = Math.max(3.6, Math.min(7, fLen * 0.16)); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(tail.x, tail.y); ctx.stroke();
+    ctx.strokeStyle = '#2d4b35'; ctx.lineWidth = Math.max(2.2, Math.min(5, fLen * 0.11));
+    ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(tail.x, tail.y); ctx.stroke();
+    const cock = pr(0, fY + 1.5 * ps, -9.6 * ps);
+    if (cock) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(cock.x, cock.y, Math.max(1.2, 1.8 * ps), 0, Math.PI * 2); ctx.fill();
+    }
+    const finTop = pr(0, fY + 6.4 * ps, 12.6 * ps);
+    if (finTop) {
+      ctx.strokeStyle = '#2d4b35'; ctx.lineWidth = Math.max(1.6, 2.2 * ps);
+      ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(finTop.x, finTop.y); ctx.stroke();
+    }
+  }
+
   // =========================================================================
   // 8. MAIN RENDER LOOP
   // =========================================================================
@@ -1992,7 +2076,7 @@
   let softZBuf = null, softImgData = null, softU32 = null, softTmpC = null;
 
   function rasterizeSoftZBuffer(sctx, vpMat, vw, vh, fastMode) {
-    const rw = fastMode ? Math.min(620, Math.max(400, Math.round(vw * 0.52))) : Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
+    const rw = fastMode ? Math.min(820, Math.max(500, Math.round(vw * 0.68))) : Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
     const rh = Math.max(240, Math.round(rw * vh / Math.max(1, vw)));
     const nPix = rw * rh;
     if (!softZBuf || softZBuf.length !== nPix) {
@@ -2269,7 +2353,11 @@
     const compact = state.viewMode === 'quad';
     const phaseNum = state.phase === 'all' ? 0 : parseInt(state.phase, 10);
 
-    // 1. Airfield Military Plaques (White rectangle + Black airplane icon ✈)
+    // 1. Airfield Military Plaques & Razor-Sharp Vector Runways + C-47 Overlay
+    if (state.showAirfield3D) {
+      drawSharpAirfieldOverlay(hudCtx, vpMat, 252, 365, 95, 32, 3.5, -0.22, 1.0, vx, vy, vw, vh);
+      drawSharpAirfieldOverlay(hudCtx, vpMat, 325, 808, 65, 24, 3.0, -0.18, 0.72, vx, vy, vw, vh);
+    }
     if (state.showAirfieldSign) {
       drawAirfieldPlaque(hudCtx, vpMat, 252, 365, 36, 78, -0.22, vx, vy, vw, vh); // Mường Thanh
       drawAirfieldPlaque(hudCtx, vpMat, 325, 808, 28, 56, -0.18, vx, vy, vw, vh); // Hồng Cúm

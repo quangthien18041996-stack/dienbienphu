@@ -1369,7 +1369,7 @@
     // 1B. 3D Upright Nameplate Signposts (3D-printed stake + standing nameplate frame at each hill & village!)
     if (state.showLabels) {
       for (const lm of LANDMARKS) {
-        if (lm.type === 'airfield') continue;
+        if (lm.type === 'airfield' || lm.type === 'hq') continue; // Muong Thanh HQ keeps flag only!
         if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
         const cx = lm.x - 300, cz = lm.y - 500;
         const cy = getDisplayY(lm.x, lm.y, state.zScale);
@@ -2596,7 +2596,7 @@
     if (state.showLabels) {
       hudCtx.font = compact ? '700 8.5px sans-serif' : '700 10px sans-serif';
       for (const lm of LANDMARKS) {
-        if (lm.type === 'airfield') continue; // Already has its own airplane plaque!
+        if (lm.type === 'airfield' || lm.type === 'hq') continue; // Muong Thanh HQ shows flag only!
         if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
         if (compact && ((lm.type === 'village' && lm.id !== 'bankeo') || lm.type === 'vn_artillery')) continue;
 

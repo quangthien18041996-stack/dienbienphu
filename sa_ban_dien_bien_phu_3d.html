@@ -1973,8 +1973,8 @@
   let softZBuf = null, softImgData = null, softU32 = null;
 
   function rasterizeSoftZBuffer(sctx, vpMat, vw, vh) {
-    const rw = Math.min(760, Math.max(460, Math.round(vw * 0.85)));
-    const rh = Math.max(280, Math.round(rw * vh / Math.max(1, vw)));
+    const rw = Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
+    const rh = Math.max(360, Math.round(rw * vh / Math.max(1, vw)));
     const nPix = rw * rh;
     if (!softZBuf || softZBuf.length !== nPix) {
       softZBuf = new Float32Array(nPix);
@@ -2074,7 +2074,7 @@
       const sampled = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
-        const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 22));
+        const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 12));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
           sampled.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
@@ -2128,13 +2128,13 @@
       drawQuadZ([-pw, 0, wz0], [-300, 0, wz0], [-300, 0, wz1], [-pw, 0, wz1], woodTop, 0.92);
       drawQuadZ([300, 0, wz0], [pw, 0, wz0], [pw, 0, wz1], [300, 0, wz1], woodTop, 0.92);
     }
-    for (let ix = 0; ix < 40; ix++) {
-      const x0 = (ix / 40) * BOARD_W, x1 = ((ix + 1) / 40) * BOARD_W;
+    for (let ix = 0; ix < sx; ix++) {
+      const x0 = (ix / sx) * BOARD_W, x1 = ((ix + 1) / sx) * BOARD_W;
       drawQuadZ([x0 - 300, BASE_FLOOR_MM + getRawElevationMm(x0, 0) * state.zScale, -500], [x1 - 300, BASE_FLOOR_MM + getRawElevationMm(x1, 0) * state.zScale, -500], [x1 - 300, 0, -500], [x0 - 300, 0, -500], soilCol, 0.82);
       drawQuadZ([x1 - 300, BASE_FLOOR_MM + getRawElevationMm(x1, BOARD_L) * state.zScale, 500], [x0 - 300, BASE_FLOOR_MM + getRawElevationMm(x0, BOARD_L) * state.zScale, 500], [x0 - 300, 0, 500], [x1 - 300, 0, 500], soilCol, 0.95);
     }
-    for (let iy = 0; iy < 64; iy++) {
-      const y0 = (iy / 64) * BOARD_L, y1 = ((iy + 1) / 64) * BOARD_L;
+    for (let iy = 0; iy < sy; iy++) {
+      const y0 = (iy / sy) * BOARD_L, y1 = ((iy + 1) / sy) * BOARD_L;
       drawQuadZ([-300, BASE_FLOOR_MM + getRawElevationMm(0, y1) * state.zScale, y1 - 500], [-300, BASE_FLOOR_MM + getRawElevationMm(0, y0) * state.zScale, y0 - 500], [-300, 0, y0 - 500], [-300, 0, y1 - 500], soilCol, 0.78);
       drawQuadZ([300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y0) * state.zScale, y0 - 500], [300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y1) * state.zScale, y1 - 500], [300, 0, y1 - 500], [300, 0, y0 - 500], soilCol, 0.98);
     }
@@ -2338,8 +2338,79 @@
       }
     }
 
-    // 4B) Mountain Recessed Speakers + 4 Clickable Physical Button Labels
+    // 4B) Mountain Recessed Speakers + 4 Clickable Physical Button Labels + Sharp 3.5" Screen UI Overlay!
     if (state.showScreen35 && !compact) {
+      // Crisp vector UI & QR code projected onto the 40-deg 3.5" LCD glass
+      {
+        const TILT = 40 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT);
+        const pivY = -4, pivZ = 538, lz = 3.2;
+        const onScr = (lx, ly) => projectPoint(vpMat, lx, pivY + ly * ST + lz * CT, pivZ - ly * CT + lz * ST, vx, vy, vw, vh);
+        const pTL = onScr(-38.5, 24.0), pTR = onScr(34.1, 24.0), pBL = onScr(-38.5, -24.0);
+        if (pTL && pTR && pBL) {
+          const cross = (pTR.x - pTL.x) * (pBL.y - pTL.y) - (pTR.y - pTL.y) * (pBL.x - pTL.x);
+          if (cross > 160) {
+            const W = 240, H = 160;
+            hudCtx.save();
+            hudCtx.transform((pTR.x - pTL.x) / W, (pTR.y - pTL.y) / W, (pBL.x - pTL.x) / H, (pBL.y - pTL.y) / H, pTL.x, pTL.y);
+            hudCtx.fillStyle = '#0f172a';
+            hudCtx.fillRect(0, 0, W, H);
+            // Red Title Bar
+            hudCtx.fillStyle = '#b91c1c';
+            hudCtx.fillRect(4, 4, W - 8, 22);
+            hudCtx.fillStyle = '#fef3c7';
+            hudCtx.font = '700 10px sans-serif';
+            hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+            hudCtx.fillText('SA BÀN ĐIỆN BIÊN PHỦ (1954)', W / 2, 15);
+            // Left Info Card
+            hudCtx.textAlign = 'left';
+            hudCtx.fillStyle = '#94a3b8'; hudCtx.font = '600 8.5px sans-serif';
+            hudCtx.fillText('Kích thước: 600 × 1000 mm', 8, 38);
+            hudCtx.fillText('Tỷ lệ 1:15.000 • 56 ngày đêm', 8, 51);
+            const pMap = { all: ['TOÀN SA BÀN', '#eab308'], '1': ['ĐỢT 1 • LED ĐỎ', '#ef4444'], '2': ['ĐỢT 2 • LED XANH', '#3b82f6'], '3': ['ĐỢT 3 • LED VÀNG', '#f59e0b'] };
+            const [pTxt, pCol] = pMap[state.phase] || pMap.all;
+            hudCtx.fillStyle = pCol; hudCtx.fillRect(8, 62, 128, 18);
+            hudCtx.fillStyle = '#0f172a'; hudCtx.font = '700 9px sans-serif';
+            hudCtx.fillText('▶ ' + pTxt, 13, 71);
+            hudCtx.fillStyle = '#cbd5e1'; hudCtx.font = '500 8px sans-serif';
+            hudCtx.fillText('Nhạc hiệu & Thuyết minh BẬT', 8, 92);
+            // Bottom 4 Touch Buttons Bar
+            const bLabels = [['all', 'TỔNG'], ['1', 'ĐỢT 1'], ['2', 'ĐỢT 2'], ['3', 'ĐỢT 3']];
+            bLabels.forEach(([pk, pl], bi) => {
+              const bx = 8 + bi * 33, by = 114, isAct = state.phase === pk;
+              hudCtx.fillStyle = isAct ? '#eab308' : '#1e293b';
+              hudCtx.strokeStyle = '#475569'; hudCtx.lineWidth = 1;
+              hudCtx.fillRect(bx, by, 30, 34); hudCtx.strokeRect(bx, by, 30, 34);
+              hudCtx.fillStyle = isAct ? '#0f172a' : '#f8fafc';
+              hudCtx.font = '700 7.5px sans-serif'; hudCtx.textAlign = 'center';
+              hudCtx.fillText(pl, bx + 15, by + 17);
+            });
+            // Right QR Code Card (Crisp 21x21 QR Matrix)
+            const qx = 148, qy = 32, qs = 82;
+            hudCtx.fillStyle = '#ffffff';
+            hudCtx.fillRect(qx, qy, qs, qs + 24);
+            const N = 21, cell = (qs - 8) / N, ox = qx + 4, oy = qy + 4;
+            const drawFinder = (fx, fy) => {
+              hudCtx.fillStyle = '#0f172a';
+              hudCtx.fillRect(ox + fx * cell, oy + fy * cell, 7 * cell, 7 * cell);
+              hudCtx.fillStyle = '#ffffff';
+              hudCtx.fillRect(ox + (fx + 1) * cell, oy + (fy + 1) * cell, 5 * cell, 5 * cell);
+              hudCtx.fillStyle = '#0f172a';
+              hudCtx.fillRect(ox + (fx + 2) * cell, oy + (fy + 2) * cell, 3 * cell, 3 * cell);
+            };
+            drawFinder(0, 0); drawFinder(N - 7, 0); drawFinder(0, N - 7);
+            hudCtx.fillStyle = '#0f172a';
+            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+              const inF = (r < 8 && c < 8) || (r < 8 && c >= N - 8) || (r >= N - 8 && c < 8);
+              if (!inF && ((r * 17 + c * 31 + r * c * 7) % 11) < 5) {
+                hudCtx.fillRect(ox + c * cell, oy + r * cell, cell * 0.95, cell * 0.95);
+              }
+            }
+            hudCtx.fillStyle = '#0f172a'; hudCtx.font = '700 7.5px sans-serif'; hudCtx.textAlign = 'center';
+            hudCtx.fillText('Quét QR Web 3D', qx + qs / 2, qy + qs + 13);
+            hudCtx.restore();
+          }
+        }
+      }
       for (const [sx, sy, lbl] of [[112, 82, '🔊 Loa âm núi Trái (Ø52)'], [535, 915, '🔊 Loa âm núi Phải (Ø52)']]) {
         const pSp = projectPoint(vpMat, sx - 300, getDisplayY(sx, sy, state.zScale) + 22, sy - 500, vx, vy, vw, vh);
         if (pSp) {

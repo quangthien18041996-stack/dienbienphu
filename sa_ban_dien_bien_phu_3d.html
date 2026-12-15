@@ -1561,9 +1561,9 @@
     showLabels: true,
     showGrid: false,
     showDims: false,
-    autoRotate: Boolean(gl && !glContextLost),
+    autoRotate: true,
     selectedId: 'muongthanh',
-    cam: { yaw: -0.40, pitch: 0.72, dist: 1260, tx: 0, ty: 12, tz: 20 },
+    cam: { yaw: -0.40, pitch: 0.78, dist: 1620, tx: 0, ty: -18, tz: 60 },
     targetCam: null,
     isLight: false
   };
@@ -1989,11 +1989,11 @@
     ctx.restore();
   }
 
-  let softZBuf = null, softImgData = null, softU32 = null;
+  let softZBuf = null, softImgData = null, softU32 = null, softTmpC = null;
 
-  function rasterizeSoftZBuffer(sctx, vpMat, vw, vh) {
-    const rw = Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
-    const rh = Math.max(360, Math.round(rw * vh / Math.max(1, vw)));
+  function rasterizeSoftZBuffer(sctx, vpMat, vw, vh, fastMode) {
+    const rw = fastMode ? Math.min(620, Math.max(400, Math.round(vw * 0.52))) : Math.min(1360, Math.max(640, Math.round(vw * 1.15)));
+    const rh = Math.max(240, Math.round(rw * vh / Math.max(1, vw)));
     const nPix = rw * rh;
     if (!softZBuf || softZBuf.length !== nPix) {
       softZBuf = new Float32Array(nPix);
@@ -2049,8 +2049,8 @@
       return [(cx / cw * 0.5 + 0.5) * rw, (1 - (cy / cw * 0.5 + 0.5)) * rh, cz / cw];
     };
 
-    // 1. Gouraud-interpolated Terrain (64x106 smooth triangles)
-    const sx = 64, sy = 106, cols = sx + 1, rows = sy + 1;
+    // 1. Gouraud-interpolated Terrain (64x106 static, 38x64 when rotating/dragging)
+    const sx = fastMode ? 38 : 64, sy = fastMode ? 64 : 106, cols = sx + 1, rows = sy + 1;
     const vxArr = new Float32Array(cols * rows * 6);
     const vOk = new Uint8Array(cols * rows);
     for (let iy = 0; iy <= sy; iy++) {
@@ -2170,13 +2170,13 @@
       drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
     }
 
-    const tmpC = document.createElement('canvas');
-    tmpC.width = rw; tmpC.height = rh;
-    tmpC.getContext('2d').putImageData(softImgData, 0, 0);
+    if (!softTmpC) softTmpC = document.createElement('canvas');
+    if (softTmpC.width !== rw || softTmpC.height !== rh) { softTmpC.width = rw; softTmpC.height = rh; }
+    softTmpC.getContext('2d').putImageData(softImgData, 0, 0);
     sctx.save();
     sctx.imageSmoothingEnabled = true;
     sctx.imageSmoothingQuality = 'high';
-    sctx.drawImage(tmpC, 0, 0, vw, vh);
+    sctx.drawImage(softTmpC, 0, 0, vw, vh);
     if (state.showGrid) {
       sctx.strokeStyle = 'rgba(255,255,255,0.20)';
       sctx.lineWidth = 1;
@@ -2212,10 +2212,12 @@
       if (softCacheKey !== key) {
         const sctx = softCacheCanvas.getContext('2d');
         sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        rasterizeSoftZBuffer(sctx, vpMat, vw, vh);
+        rasterizeSoftZBuffer(sctx, vpMat, vw, vh, false);
         softCacheKey = key;
       }
       hudCtx.drawImage(softCacheCanvas, 0, 0, vw, vh);
+    } else if (state.autoRotate && state.viewMode === 'single') {
+      rasterizeSoftZBuffer(hudCtx, vpMat, vw, vh, true);
     } else {
       renderSoftwareViewportToCtx(hudCtx, vpMat, vx, vy, vw, vh, false);
     }

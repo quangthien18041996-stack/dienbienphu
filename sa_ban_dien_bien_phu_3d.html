@@ -625,7 +625,23 @@
     const f = fbm(x * 0.028, y * 0.028) - 0.5;
     if (styleMode === 'museum') {
       if (rawH < 1.1) {
-        return [0.78 + 0.05 * p + 0.07 * f, 0.53 + 0.05 * p + 0.05 * f, 0.38 + 0.04 * p + 0.04 * f];
+        // Mường Thanh alluvial valley + subtle terraced rice paddy fields south & around villages
+        let r = 0.78 + 0.05 * p + 0.07 * f;
+        let g = 0.53 + 0.05 * p + 0.05 * f;
+        let b = 0.38 + 0.04 * p + 0.04 * f;
+        if (y > 545 && y < 835 && x > 145 && x < 455) {
+          const px = Math.floor(x / 34), py = Math.floor(y / 28);
+          const edgeX = (x % 34) < 2.2, edgeY = (y % 28) < 2.0;
+          const cell = ((px * 17 + py * 31) % 7);
+          if (edgeX || edgeY) {
+            r *= 0.88; g *= 0.86; b *= 0.82; // thin earthen paddy dike
+          } else if (cell <= 2) {
+            r = 0.54 + 0.05 * p; g = 0.56 + 0.06 * p; b = 0.32 + 0.03 * p; // soft sage-green rice paddy
+          } else if (cell <= 4) {
+            r = 0.75 + 0.04 * p; g = 0.60 + 0.04 * p; b = 0.35 + 0.03 * p; // warm golden paddy plot
+          }
+        }
+        return [r, g, b];
       }
       if (rawH < 6.2) {
         const u = (rawH - 1.1) / 5.1;
@@ -815,13 +831,28 @@
     }
   }
 
-  // Miniature Tree (dark green trees placed at villages in the museum photo!)
+  // Miniature Northwest Jungle Tree (2 lightweight boxes with subtle canopy variation)
   function addTree(arr, xMm, yMm, scale) {
     const cx = xMm - 300, cz = yMm - 500;
     const cy = getDisplayY(xMm, yMm, state.zScale);
-    pushRotBox(arr, cx, cy, cz, 2.2 * scale, 6.5 * scale, 2.2 * scale, 0, [0.34, 0.22, 0.14]);
-    pushRotBox(arr, cx, cy + 5.5 * scale, cz, 10 * scale, 8 * scale, 10 * scale, 0.4, [0.14, 0.34, 0.15]);
-    pushRotBox(arr, cx + 1.5, cy + 10 * scale, cz - 1, 7.5 * scale, 6.5 * scale, 7.5 * scale, 1.1, [0.18, 0.42, 0.18]);
+    const tint = ((Math.round(xMm) * 7 + Math.round(yMm) * 13) % 5) * 0.02;
+    pushRotBox(arr, cx, cy, cz, 2.0 * scale, 5.5 * scale, 2.0 * scale, 0, [0.34, 0.22, 0.14]);
+    pushRotBox(arr, cx, cy + 5.0 * scale, cz, 9.5 * scale, 8.2 * scale, 9.5 * scale, (xMm % 3) * 0.45, [0.13 + tint, 0.33 + tint * 1.4, 0.14 + tint * 0.5]);
+  }
+  // Northwest Ethnic Village Stilt House (Nhà sàn mái tranh Tây Bắc)
+  function addStiltHouse(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale);
+    pushRotBox(arr, cx, cy, cz, 6.2, 3.4, 9.2, ang, [0.36, 0.24, 0.15]);
+    pushRotBox(arr, cx, cy + 3.2, cz, 7.6, 2.8, 10.6, ang, [0.58, 0.45, 0.28]);
+  }
+  // Dân công Hỏa tuyến Xe đạp thồ (1954 supply bicycle loaded with rice sacks + porter)
+  function addSupplyBike(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale);
+    pushRotBox(arr, cx, cy + 0.5, cz, 1.4, 3.2, 7.2, ang, [0.16, 0.18, 0.20]); // bike frame
+    pushRotBox(arr, cx, cy + 2.8, cz - 0.5, 4.6, 3.4, 4.6, ang, [0.88, 0.84, 0.72]); // heavy loaded rice pack
+    pushRotBox(arr, cx + 1.8, cy + 1.0, cz + 2.2, 2.0, 5.2, 2.0, ang, [0.18, 0.40, 0.22]); // porter figure
   }
 
   // Optional STEM Props (Tanks, Artillery, Soldiers, Trenches)
@@ -1307,8 +1338,33 @@
   ];
 
   const TREES = [
-    [228, 255, 1.1], [358, 285, 0.95], [278, 425, 1.2], [298, 518, 1.1],
-    [395, 622, 1.15], [318, 690, 1.1], [205, 625, 1.0], [365, 765, 1.05], [428, 925, 0.95]
+    // Valley groves & riverside trees
+    [228, 255, 1.05], [358, 285, 0.95], [278, 425, 1.1], [298, 518, 1.0],
+    [395, 622, 1.1], [318, 690, 1.0], [205, 625, 0.95], [365, 765, 1.0], [428, 925, 0.95],
+    [225, 585, 0.9], [255, 675, 0.95], [352, 605, 0.9], [362, 725, 0.9], [238, 795, 0.95],
+    [168, 345, 0.9], [335, 305, 0.85], [162, 535, 0.95], [412, 668, 0.9], [315, 735, 0.9],
+    // Dense West Mountain Flank (Rừng Tây Bắc)
+    [42, 75, 1.25], [75, 92, 1.1], [36, 145, 1.3], [68, 195, 1.15], [44, 245, 1.2],
+    [72, 295, 1.1], [38, 345, 1.25], [64, 395, 1.15], [42, 445, 1.2], [58, 515, 1.3],
+    [35, 565, 1.2], [72, 615, 1.15], [44, 675, 1.25], [68, 735, 1.1], [40, 795, 1.3],
+    [76, 845, 1.15], [42, 895, 1.2], [88, 945, 1.15], [96, 365, 1.05], [92, 645, 1.1],
+    [104, 725, 1.0], [95, 865, 1.05], [112, 545, 1.0],
+    // Dense East Mountain Flank (Rừng Đông Bắc & sườn Đông)
+    [555, 72, 1.25], [515, 102, 1.1], [562, 148, 1.25], [536, 205, 1.15], [558, 265, 1.3],
+    [512, 295, 1.1], [552, 335, 1.2], [492, 365, 1.05], [562, 395, 1.25], [548, 455, 1.2],
+    [488, 488, 1.05], [555, 525, 1.25], [505, 565, 1.15], [558, 605, 1.3], [495, 645, 1.1],
+    [548, 685, 1.25], [488, 725, 1.05], [555, 765, 1.2], [512, 815, 1.15], [558, 865, 1.25],
+    [502, 915, 1.15], [548, 952, 1.2],
+    // North Pass Mountain Rim
+    [145, 48, 1.2], [195, 62, 1.15], [395, 58, 1.15], [452, 48, 1.2], [295, 42, 1.1]
+  ];
+  const VILLAGE_HOUSES = [
+    [152, 298, 0.3], [174, 302, -0.2], [158, 324, 0.5],               // Bản Kéo
+    [304, 312, 0.1], [326, 324, -0.4], [308, 332, 0.2],               // Bản Tà Pó
+    [172, 496, 0.2], [194, 514, -0.3], [176, 522, 0.4],               // Bản Ban
+    [168, 608, 0.1], [192, 624, -0.2], [174, 636, 0.3], [196, 606, 0.5], // Bản Mè
+    [392, 626, -0.2], [414, 632, 0.3], [396, 648, 0.1], [418, 650, -0.4], // Bản Bóng Lài
+    [306, 696, 0.2], [328, 714, -0.3], [312, 720, 0.4], [334, 698, -0.1]  // Bản Ten
   ];
 
   // 4 Physical Illuminated Push-Buttons (Ø16 mm) mounted symmetrically left & right of 3.5" Screen!
@@ -1406,8 +1462,18 @@
       addBarbedWireRing(arr, 295, 868, 22, 20, 22); // Hong Cum barbed wire
     }
 
-    // Trees at villages
+    // Trees at villages + dense surrounding Northwest mountain forests + stilt houses
     for (const tr of TREES) addTree(arr, tr[0], tr[1], tr[2]);
+    for (const vh of VILLAGE_HOUSES) addStiltHouse(arr, vh[0], vh[1], vh[2]);
+
+    // Iconic battlefield anchors always visible: M24 Chaffee tanks + Dân công xe đạp thồ supply columns
+    addTank(arr, 258, 448, -0.4);
+    addTank(arr, 378, 535, 0.6);
+    addTank(arr, 278, 845, 0.2);
+    for (const [bx, by, ba] of [
+      [562, 108, -2.35], [534, 134, -2.35], [506, 158, -2.25],
+      [548, 468, -1.65], [522, 476, -1.65]
+    ]) addSupplyBike(arr, bx, by, ba);
 
     // 1B. 3D Upright Nameplate Signposts (3D-printed stake + standing nameplate frame at each hill & village!)
     if (state.showLabels) {
@@ -1430,11 +1496,8 @@
       }
     }
 
-    // 2. Optional STEM Hardware (Tanks, Artillery, Soldiers)
+    // 2. Optional STEM Hardware (Extra Artillery & Assault Squads)
     if (state.showStemProps) {
-      addTank(arr, 258, 448, -0.4);
-      addTank(arr, 378, 535, 0.6);
-      addTank(arr, 278, 845, 0.2);
       addArtillery(arr, 485, 165, 2.35);
       addArtillery(arr, 140, 145, -2.35);
       addArtillery(arr, 525, 430, 1.55);
@@ -2527,6 +2590,65 @@
         roundRect(hudCtx, pBr.x - tw / 2 - 4, pBr.y - 7, tw + 8, 14, 2); hudCtx.fill();
         hudCtx.fillStyle = '#ecfeff'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
         hudCtx.fillText(txt, pBr.x, pBr.y); hudCtx.textAlign = 'left';
+      }
+
+      // 5) Mạng Giao thông hào vây lấn chữ chi (Encircling Siege Trenches from East hills -> Airfield -> Mường Thanh & Hồng Cúm)
+      const zigzagPaths = [
+        [[372, 342], [352, 348], [344, 336], [322, 344], [312, 358], [288, 355], [278, 368], [248, 360], [236, 374], [206, 368]], // E1 -> cắt Sân bay MT
+        [[438, 472], [418, 466], [408, 480], [386, 474], [376, 488], [352, 482], [338, 494]], // C1/A3 -> Cầu MT
+        [[432, 535], [412, 526], [402, 540], [378, 530], [365, 542], [336, 526]], // Đồi A1 -> hữu ngạn Mường Thanh
+        [[462, 226], [448, 238], [438, 228], [422, 240]], // Vây lấn Đồi Him Lam
+        [[225, 168], [242, 178], [254, 166], [270, 176]], // Vây lấn Đồi Độc Lập
+        [[252, 855], [268, 845], [282, 858], [304, 848], [318, 862], [334, 854]] // Vây siết Hồng Cúm
+      ];
+      hudCtx.save();
+      hudCtx.lineCap = 'round'; hudCtx.lineJoin = 'round';
+      for (const path of zigzagPaths) {
+        const sPts = [];
+        for (const [tx, ty] of path) {
+          const p = projectPoint(vpMat, tx - 300, getDisplayY(tx, ty, state.zScale) + 2.2, ty - 500, vx, vy, vw, vh);
+          if (p) sPts.push(p);
+        }
+        if (sPts.length < 2) continue;
+        // Raised earthen parapet edge
+        hudCtx.beginPath(); hudCtx.moveTo(sPts[0].x, sPts[0].y);
+        for (let i = 1; i < sPts.length; i++) hudCtx.lineTo(sPts[i].x, sPts[i].y);
+        hudCtx.strokeStyle = 'rgba(180, 83, 9, 0.72)'; hudCtx.lineWidth = compact ? 2.8 : 4.2; hudCtx.stroke();
+        // Dark dug trench interior
+        hudCtx.strokeStyle = 'rgba(41, 28, 18, 0.90)'; hudCtx.lineWidth = compact ? 1.3 : 2.0; hudCtx.stroke();
+      }
+      hudCtx.restore();
+
+      // 6) Southern Valley Landmark: Cánh đồng Mường Thanh & Hướng Thượng Lào (South border)
+      if (!compact) {
+        const pField = projectPoint(vpMat, 290 - 300, getDisplayY(290, 755, state.zScale) + 4, 755 - 500, vx, vy, vw, vh);
+        if (pField) {
+          hudCtx.font = 'italic 700 9.5px sans-serif';
+          const txt = '🌾 Cánh đồng Mường Thanh';
+          const tw = hudCtx.measureText(txt).width;
+          hudCtx.fillStyle = 'rgba(20, 83, 45, 0.78)';
+          hudCtx.strokeStyle = 'rgba(134, 239, 172, 0.55)'; hudCtx.lineWidth = 0.9;
+          roundRect(hudCtx, pField.x - tw / 2 - 5, pField.y - 7.5, tw + 10, 15, 3);
+          hudCtx.fill(); hudCtx.stroke();
+          hudCtx.fillStyle = '#dcfce7'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+          hudCtx.fillText(txt, pField.x, pField.y + 0.5); hudCtx.textAlign = 'left';
+        }
+        const pLaos0 = projectPoint(vpMat, 295 - 300, getDisplayY(295, 910, state.zScale) + 4, 910 - 500, vx, vy, vw, vh);
+        const pLaos1 = projectPoint(vpMat, 295 - 300, getDisplayY(295, 975, state.zScale) + 6, 975 - 500, vx, vy, vw, vh);
+        if (pLaos0 && pLaos1) {
+          hudCtx.strokeStyle = '#fbbf24'; hudCtx.lineWidth = 2.0; hudCtx.setLineDash([5, 4]);
+          hudCtx.beginPath(); hudCtx.moveTo(pLaos0.x, pLaos0.y); hudCtx.lineTo(pLaos1.x, pLaos1.y); hudCtx.stroke();
+          hudCtx.setLineDash([]);
+          hudCtx.font = '700 9px sans-serif';
+          const txt = '↙ Hướng Thượng Lào (QL41)';
+          const tw = hudCtx.measureText(txt).width;
+          hudCtx.fillStyle = 'rgba(120, 53, 15, 0.90)';
+          hudCtx.strokeStyle = '#fbbf24'; hudCtx.lineWidth = 1.0;
+          roundRect(hudCtx, pLaos1.x - tw / 2 - 5, pLaos1.y - 8, tw + 10, 16, 3);
+          hudCtx.fill(); hudCtx.stroke();
+          hudCtx.fillStyle = '#fef3c7'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+          hudCtx.fillText(txt, pLaos1.x, pLaos1.y + 0.5); hudCtx.textAlign = 'left';
+        }
       }
     }
 
@@ -3936,7 +4058,7 @@
     ['chkArtilleryFire', 'showArtilleryFire', false],
     ['chkAirBridge', 'showAirBridge', false],
     ['chkScreen35', 'showScreen35', false],
-    ['chkHistoryExtra', 'showHistoryExtra', false],
+    ['chkHistoryExtra', 'showHistoryExtra', true],
     ['chkBunkersWire', 'showBunkersWire', true],
     ['chkStemProps', 'showStemProps', false],
     ['chkLabels', 'showLabels', true],

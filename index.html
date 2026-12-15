@@ -1,0 +1,3022 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sa Bàn 3D Chiến Dịch Điện Biên Phủ (600 × 1000 mm) — Ký Hiệu Quân Sự & LED</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0f172a;
+      --foreground: #f1f5f9;
+      --card: #1e293b;
+      --border: #334155;
+      --muted-foreground: #94a3b8;
+      --primary: #eab308;
+      --primary-foreground: #0f172a;
+      --accent: #334155;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .canvas-stack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .canvas-stack canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #hudCanvas { pointer-events: none; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] flex flex-col h-screen w-screen overflow-hidden text-sm">
+
+  <!-- Top Toolbar -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-10">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-red-600/90 text-amber-300 flex items-center justify-center font-bold text-base shrink-0 shadow-sm">★</div>
+      <div class="min-w-0">
+        <div class="font-semibold text-sm leading-tight truncate">Sa Bàn 3D Điện Biên Phủ (1954) — Ký Hiệu Quân Sự &amp; LED</div>
+        <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-2 flex-wrap">
+          <span class="font-mono font-medium text-[var(--foreground)]">600 × 1000 mm</span>
+          <span>•</span>
+          <span>Tỷ lệ 1:15.000</span>
+          <span id="headerZScale" class="hidden sm:inline">• Phóng đại đứng 2.5×</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Toolbar View Controls -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+        <button id="btnModeSingle" class="px-2.5 py-1 rounded font-medium transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]">1 Góc (360°)</button>
+        <button id="btnModeQuad" class="px-2.5 py-1 rounded font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]">4 Góc Nhìn</button>
+      </div>
+
+      <div id="presetBar" class="flex items-center gap-1 flex-wrap text-xs">
+        <button data-preset="overview" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Toàn cảnh</button>
+        <button data-preset="top" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Mặt bằng</button>
+        <button data-preset="north" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Khu Bắc</button>
+        <button data-preset="center" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">A1–D1 &amp; Mường Thanh</button>
+        <button data-preset="airfield" class="preset-btn px-2 py-1 rounded border border-sky-500/60 bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 font-medium transition-colors">✈ Phóng Sân bay</button>
+        <button data-preset="artillery" class="preset-btn px-2 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-medium transition-colors">🎯 Phóng Ụ pháo</button>
+        <button data-preset="screen" class="preset-btn px-2 py-1 rounded border border-indigo-500/60 bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 font-medium transition-colors">🖥 Màn 3.5" &amp; 4 Nút</button>
+        <button data-preset="speakers" class="preset-btn px-2 py-1 rounded border border-teal-500/60 bg-teal-500/15 text-teal-400 hover:bg-teal-500/25 font-medium transition-colors">🔊 2 Loa âm núi</button>
+        <button data-preset="south" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Hồng Cúm</button>
+        <button data-preset="side" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors">Mặt cắt T–Đ</button>
+        <button id="btnAutoRotate" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors" title="Tự động xoay 360°">↻ Xoay</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+    <main class="flex-1 relative min-w-0 min-h-0">
+      <div id="viewportContainer" class="canvas-stack cursor-grab active:cursor-grabbing">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+      </div>
+
+      <!-- Bottom-left Controls Hint -->
+      <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1.5 rounded-md bg-[var(--card)]/90 backdrop-blur border border-[var(--border)] text-xs text-[var(--muted-foreground)] pointer-events-none flex items-center gap-3 shadow-sm flex-wrap">
+        <span><strong class="text-[var(--foreground)]">Kéo trái:</strong> Xoay 3D</span>
+        <span><strong class="text-[var(--foreground)]">Cuộn:</strong> Phóng to/nhỏ</span>
+        <span><strong class="text-[var(--foreground)]">Kéo phải / Shift+Kéo:</strong> Dịch chuyển</span>
+        <span><strong class="text-[var(--foreground)]">Nhấn thẻ tên:</strong> Xem tọa độ mm</span>
+      </div>
+    </main>
+
+    <!-- Right Control & Inspector Sidebar -->
+    <aside class="w-72 lg:w-80 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex flex-col min-h-0 overflow-hidden">
+      <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3.5">
+
+        <!-- Style Mode Switcher -->
+        <section class="space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Phong Cách Sa Bàn</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button id="btnStyleMuseum" class="px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">Quân sự LED (Bảo tàng)</button>
+            <button id="btnStyleStem" class="px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Mô hình STEM kết hợp</button>
+          </div>
+        </section>
+
+        <!-- 3-Phase LED Controller + Live Audio/Narration Bar -->
+        <section class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">4 Nút Bấm • LED &amp; Thuyết Minh</div>
+            <button id="btnAudioToggle" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors">🔊 Âm thanh: BẬT</button>
+          </div>
+          <div id="audioStatusBar" class="text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate">
+            🎵 Nhạc nền: Chiến thắng Điện Biên (Không lời)
+          </div>
+          <audio id="bgmAudio" src="0001_chien_thang_dien_bien_nhac_hieu_khong_loi.mp3" loop preload="auto"></audio>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button data-phase="all" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">1. Toàn sa bàn</button>
+            <button data-phase="1" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]"></span> 2. Đợt 1 (Đỏ)
+            </button>
+            <button data-phase="2" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]"></span> 3. Đợt 2 (Xanh)
+            </button>
+            <button data-phase="3" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex items-center justify-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"></span> 4. Đợt 3 (Vàng)
+            </button>
+          </div>
+          <div id="phaseDesc" class="text-xs text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-md p-2 leading-relaxed">
+            Toàn chiến dịch (56 ngày đêm): Hệ thống 24 mũi tên tiến công gắn đèn LED 3 màu (Đỏ: Đợt 1, Xanh: Đợt 2, Vàng: Đợt 3) mô phỏng sát sa bàn quân sự.
+          </div>
+        </section>
+
+        <!-- Layers & Parameters -->
+        <section class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Ký Hiệu &amp; Lớp Hiển Thị</div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btnLayersBasic" class="px-1.5 py-0.5 rounded text-[10px] font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]" title="Chỉ giữ các lớp cơ bản cho nhẹ máy">Cơ bản</button>
+              <button id="btnLayersAll" class="px-1.5 py-0.5 rounded text-[10px] font-medium border border-amber-500/50 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25" title="Bật toàn bộ lớp 3D">Bật hết</button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <label for="zScaleSlider" class="text-[var(--muted-foreground)]">Phóng đại độ cao (Z)</label>
+              <span id="zScaleReadout" class="font-mono font-semibold">2.5× (~108 mm)</span>
+            </div>
+            <input id="zScaleSlider" type="range" min="1.0" max="3.5" step="0.1" value="2.5" class="w-full accent-[var(--primary)] cursor-pointer" />
+          </div>
+
+          <div class="grid grid-cols-1 gap-1.5 text-xs pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkArrowsLed" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Mũi tên đỏ viền trắng + Đèn LED phát sáng</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkAirfield3D" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Đường băng 3D &amp; Máy bay C-47 / Bearcat</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkArtilleryBunkers" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Ụ hầm pháo Quân ta (Đại đoàn 351) &amp; Pháo Pháp</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkArtilleryFire" type="checkbox" class="accent-[var(--primary)]" />
+              <span>🔥 Hiệu ứng Pháo 351 bắn phá (Đạn parabol 3D)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkScreen35" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Màn hình 3.5" (Mép trước) &amp; 2 Loa âm sườn núi</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkHistoryExtra" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Chi tiết Lịch sử (Bộc phá A1, Hào cắt sân bay, Kéo pháo, Cầu MT)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkBunkersWire" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Hầm tôn cuốn bạc &amp; Vòng dây thép gai</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkStemProps" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Khí tài STEM (Xe tăng, Pháo, Chiến sĩ, Hào)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkLabels" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Thẻ tên đồi (A1–A3, C1, D1–D3, E1) &amp; Bản</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkGrid" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Lưới tọa độ thi công 100×100 mm</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkDims" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Thước kích thước 600 × 1000 mm</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Selected Landmark Inspector -->
+        <section class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Tọa Độ &amp; Chi Tiết Điểm</div>
+            <button id="btnFocusSelected" class="text-xs text-[var(--link)] hover:underline font-medium">Phóng tới ↗</button>
+          </div>
+          <div id="inspectorCard" class="bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 space-y-2 text-xs"></div>
+        </section>
+
+        <!-- Landmark Directory -->
+        <section class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Danh Mục Địa Danh (X, Y mm)</div>
+          <div id="landmarkList" class="space-y-0.5 text-xs"></div>
+        </section>
+
+        <!-- Tactical Symbol Legend -->
+        <section class="space-y-1.5 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+          <div class="font-semibold uppercase tracking-wider">Chú Giải Ký Hiệu Sa Bàn</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_5px_#ef4444] inline-block"></span> LED Đợt 1 (Bắc)</div>
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_5px_#3b82f6] inline-block"></span> LED Đợt 2 (Đông)</div>
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_5px_#fbbf24] inline-block"></span> LED Đợt 3 (Tổng công kích)</div>
+            <div class="flex items-center gap-1.5"><span class="px-1 bg-white text-black border border-black text-[9px] font-bold leading-tight">✈</span> Ký hiệu Sân bay</div>
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300 border border-slate-600 inline-block"></span> Hầm tôn cuốn bạc</div>
+            <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full border-2 border-dashed border-stone-600 inline-block"></span> Vòng dây thép gai</div>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. GEOGRAPHICAL & TACTICAL DATA (600 mm x 1000 mm, Scale 1:15,000)
+  // Includes full hills & villages from the museum reference diorama!
+  // =========================================================================
+  const BOARD_W = 600;
+  const BOARD_L = 1000;
+  const BASE_FLOOR_MM = 15;
+
+  const PHASE_INFO = {
+    all: 'Toàn chiến dịch (56 ngày đêm): 24 mũi tên tiến công ruột đỏ viền trắng gắn đèn LED 3 màu (Đỏ: Đợt 1, Xanh: Đợt 2, Vàng: Đợt 3) bao vây siết chặt 3 phân khu.',
+    1: 'Đợt 1 (13/3 – 17/3/1954 — LED Đỏ): Tiến công tiêu diệt hoàn toàn Đồi Him Lam (13/3), Đồi Độc Lập (15/3) và bức hàng Bản Kéo (17/3), mở toang cửa ngõ phía Bắc.',
+    2: 'Đợt 2 (30/3 – 26/4/1954 — LED Xanh dương): Đánh chiếm hệ thống đồi phía Đông (E1, D1, D2, D3, C1), tấn công Đồi A1, vây lấn cắt đôi Sân bay Mường Thanh.',
+    3: 'Đợt 3 (1/5 – 7/5/1954 — LED Vàng cam): Tổng công kích dứt điểm C1, A1, A3, vượt sông Nậm Rốm đánh chiếm Hầm Đờ Cát (Mường Thanh) lúc 17h30 ngày 7/5 và thu phục Hồng Cúm.'
+  };
+
+  const LANDMARKS = [
+    // Phân khu Bắc
+    { id: 'doclap', name: 'Đồi Độc Lập', code: 'ĐỒI ĐỘC LẬP', french: 'Gabrielle', sector: 'Phân khu Bắc', type: 'hill', phase: 1, x: 265, y: 175, hillH: 3.5, desc: 'Quả đồi dài độc lập phía Bắc khống chế đường Lai Châu. Bị tiêu diệt rạng sáng 15/3/1954 (Đợt 1 — LED Đỏ).' },
+    { id: 'himlam', name: 'Đồi Him Lam', code: 'ĐỒI HIM LAM', french: 'Béatrice', sector: 'Phân khu Bắc', type: 'hill', phase: 1, x: 425, y: 245, hillH: 3.1, desc: 'Cụm 3 cứ điểm mở màn chiến dịch đêm 13/3/1954 (Đợt 1 — LED Đỏ), án ngữ QL41 phía Đông Bắc.' },
+    { id: 'bankeo', name: 'Bản Kéo', code: 'BẢN KÉO', french: 'Anne-Marie', sector: 'Phân khu Bắc', type: 'village', phase: 1, x: 165, y: 310, hillH: 1.6, desc: 'Cứ điểm cửa ngõ Tây Bắc, bị quân ta bao vây bức hàng ngày 17/3/1954 (Đợt 1 — LED Đỏ).' },
+
+    // Phân khu Trung tâm — Dãy đồi phía Đông (đầy đủ E1, D1, D2, D3, C1, A1, A2, A3 như ảnh bảo tàng!)
+    { id: 'bantapo', name: 'Bản Tà Pó', code: 'BẢN TÀ PÓ', french: 'Vùng đệm Bắc', sector: 'Phân khu Trung tâm', type: 'village', phase: 2, x: 315, y: 318, hillH: 0.2, desc: 'Khu vực bản làng ven sông Nậm Rốm giữa Độc Lập và khu đồi E1.' },
+    { id: 'e1', name: 'Đồi E1', code: 'E1', french: 'Dominique 1', sector: 'Phân khu Trung tâm', type: 'hill', phase: 2, x: 358, y: 355, hillH: 2.9, desc: 'Cao điểm cực Bắc của dãy đồi phía Đông. Ta đánh chiếm đêm 30/3/1954 (Đợt 2 — LED Xanh).' },
+    { id: 'd1', name: 'Đồi D1', code: 'D1', french: 'Dominique 2', sector: 'Phân khu Trung tâm', type: 'hill', phase: 2, x: 448, y: 368, hillH: 3.3, desc: 'Điểm cao khống chế lòng chảo phía Đông (nay đặt Tượng đài Chiến thắng). Chiếm đêm 30/3/1954.' },
+    { id: 'd2', name: 'Đồi D2', code: 'D2', french: 'Dominique 6', sector: 'Phân khu Trung tâm', type: 'hill', phase: 2, x: 412, y: 392, hillH: 2.6, desc: 'Cao điểm pháo binh yểm trợ nằm giữa D1 và E1.' },
+    { id: 'd3', name: 'Đồi D3', code: 'D3', french: 'Dominique 5', sector: 'Phân khu Trung tâm', type: 'hill', phase: 2, x: 382, y: 428, hillH: 2.4, desc: 'Cao điểm nối giữa cụm Dominique và cụm Éliane (C1).' },
+    { id: 'a2', name: 'Đồi A2', code: 'A2', french: 'Dominique 3', sector: 'Phân khu Trung tâm', type: 'hill', phase: 2, x: 342, y: 405, hillH: 1.9, desc: 'Điểm cao thấp sát bờ tả ngạn sông Nậm Rốm.' },
+    { id: 'c1', name: 'Đồi C1', code: 'C1', french: 'Éliane 1', sector: 'Phân khu Trung tâm', type: 'hill', phase: 3, x: 422, y: 462, hillH: 3.1, desc: 'Trận địa giằng co ác liệt 20 ngày đêm (Đợt 2 & 3). Ta làm chủ hoàn toàn đêm 1/5/1954.' },
+    { id: 'a3', name: 'Đồi A3', code: 'A3', french: 'Éliane 3', sector: 'Phân khu Trung tâm', type: 'hill', phase: 3, x: 362, y: 488, hillH: 2.5, desc: 'Cứ điểm bảo vệ trực tiếp đầu cầu Mường Thanh bên tả ngạn sông Nậm Rốm.' },
+    { id: 'a1', name: 'Đồi A1', code: 'A1', french: 'Éliane 2', sector: 'Phân khu Trung tâm', type: 'key', phase: 3, x: 405, y: 525, hillH: 3.7, desc: '"Chìa khóa" của Điện Biên Phủ (cao ~50 m). Khối bộc phá 960 kg nổ lúc 20h30 đêm 6/5/1954, dứt điểm rạng sáng 7/5.' },
+
+    // Khu Trung tâm Mường Thanh (Hữu ngạn)
+    { id: 'sanbay_mt', name: 'Sân bay Mường Thanh', code: 'SÂN BAY MƯỜNG THANH', french: 'Aérodrome', sector: 'Phân khu Trung tâm', type: 'airfield', phase: 2, x: 252, y: 365, hillH: 0.0, desc: 'Biển ký hiệu sân bay (nền trắng hình máy bay đen). Yết hầu tiếp tế đường không của Pháp, bị ta cắt đôi trong Đợt 2.' },
+    { id: 'muongthanh', name: 'Mường Thanh (Hầm Đờ Cát)', code: 'MƯỜNG THANH', french: 'Epervier / SCH Pháp', sector: 'Phân khu Trung tâm', type: 'hq', phase: 3, x: 278, y: 478, hillH: 0.4, desc: 'Sở chỉ huy De Castries với cụm hầm tôn cuốn bạc & vòng dây thép gai bao quanh. Quân ta bắt sống tướng Đờ Cát lúc 17h30 ngày 7/5/1954.' },
+    { id: 'banban', name: 'Bản Ban', code: 'BẢN BAN', french: 'Cụm Claudine', sector: 'Phân khu Trung tâm', type: 'village', phase: 3, x: 185, y: 505, hillH: 0.3, desc: 'Khu vực phía Tây Nam Mường Thanh (cụm Claudine).' },
+
+    // Vùng đệm giữa Trung tâm & Hồng Cúm (như trên ảnh sa bàn bảo tàng)
+    { id: 'banme', name: 'Bản Mè', code: 'BẢN MÈ', french: 'Trục Tây', sector: 'Vùng đệm Nam', type: 'village', phase: 3, x: 182, y: 615, hillH: 0.2, desc: 'Bản làng ven trục đường phía Tây nối Mường Thanh xuống Hồng Cúm.' },
+    { id: 'banbonglai', name: 'Bản Bóng Lài', code: 'BẢN BÓNG LÀI', french: 'Trục Đông', sector: 'Vùng đệm Nam', type: 'village', phase: 3, x: 402, y: 635, hillH: 0.2, desc: 'Bản phía Đông cánh đồng Mường Thanh trên đường xuống Hồng Cúm.' },
+    { id: 'banten', name: 'Bản Ten', code: 'BẢN TEN', french: 'Giữa đồng', sector: 'Vùng đệm Nam', type: 'village', phase: 3, x: 318, y: 705, hillH: 0.2, desc: 'Khu vực giữa lòng chảo nơi quân ta bố trí lực lượng chia cắt Mường Thanh với Hồng Cúm.' },
+
+    // Phân khu Nam (Hồng Cúm)
+    { id: 'sanbay_hc', name: 'Sân bay Hồng Cúm', code: 'SÂN BAY HỒNG CÚM', french: 'Piste Isabelle', sector: 'Phân khu Nam', type: 'airfield', phase: 3, x: 325, y: 808, hillH: 0.0, desc: 'Biển ký hiệu sân bay dã chiến phía Nam (nền trắng hình máy bay đen).' },
+    { id: 'hongcum', name: 'Bản Hồng Cúm (Isabelle)', code: 'BẢN HỒNG CÚM', french: 'Isabelle', sector: 'Phân khu Nam', type: 'hq_south', phase: 3, x: 295, y: 868, hillH: 0.6, desc: 'Phân khu Nam có cụm hầm tôn bạc & vòng dây thép gai độc lập, >2.000 quân. Đầu hàng tối 7/5/1954.' },
+
+    // Các ụ hầm pháo Quân ta (Đại đoàn Công pháo 351 khoét sâu vào sườn núi)
+    { id: 'phao_db1', name: 'Ụ Pháo 105mm Đông Bắc (Pú Tà Lèng)', code: 'PHÁO 105 ĐB', french: 'Trung đoàn 45 (ĐĐ 351)', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 1, x: 485, y: 165, hillH: 0.0, desc: 'Hầm pháo khoét sâu vào sườn núi Đông Bắc (kéo tay từ Nà Nhạn vào), bắn mở màn tiêu diệt Him Lam (13/3) và Đồi Độc Lập (15/3).' },
+    { id: 'phao_db2', name: 'Ụ Pháo 105mm Bản Tấu (Đông Bắc)', code: 'PHÁO BẢN TẤU', french: 'Trung đoàn 45 (ĐĐ 351)', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 1, x: 515, y: 225, hillH: 0.0, desc: 'Cụm hầm pháo trên triền núi Đông Bắc chi viện trực tiếp Đợt 1 vào Him Lam và chế áp phía Bắc sân bay Mường Thanh.' },
+    { id: 'phao_tb1', name: 'Ụ Pháo 105mm Tây Bắc', code: 'PHÁO 105 TB', french: 'Đại đoàn 351', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 1, x: 140, y: 145, hillH: 0.0, desc: 'Trận địa pháo khoét sườn núi Tây Bắc khống chế Đồi Độc Lập, Bản Kéo và khóa đường tiếp tế phía Bắc.' },
+    { id: 'phao_cx',  name: 'Ụ Pháo Cao xạ 37mm Tây Bắc', code: 'CAO XẠ 37mm', french: 'Trung đoàn 367 (ĐĐ 351)', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 2, x: 105, y: 240, hillH: 0.0, desc: 'Trận địa pháo cao xạ 37mm nòng ngẩng cao khống chế bầu trời, khóa đường bay lên xuống Sân bay Mường Thanh.' },
+    { id: 'phao_d1',  name: 'Ụ Pháo 105mm & Sơn pháo Đông 1', code: 'PHÁO ĐÔNG 1', french: 'E45 & E675 (ĐĐ 351)', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 2, x: 525, y: 430, hillH: 0.0, desc: 'Hầm pháo triền núi Đông chi viện trực tiếp đánh chiếm dãy đồi E1, D1, D2, C1 trong Đợt 2.' },
+    { id: 'phao_d2',  name: 'Ụ Pháo Bắn thẳng Đông 2 (Đồi A1)', code: 'PHÁO ĐÔNG 2', french: 'Trung đoàn 675', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 3, x: 515, y: 520, hillH: 0.0, desc: 'Sơn pháo 75mm & cối 120mm áp sát sườn Đông bắn phá lô cốt Đồi A1 và nã thẳng vào Hầm Đờ Cát.' },
+    { id: 'phao_t',   name: 'Ụ Pháo 105mm Sườn Tây', code: 'PHÁO 105 TÂY', french: 'Đại đoàn 351', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 2, x: 85, y: 460, hillH: 0.0, desc: 'Cụm pháo sườn núi Tây bắn chéo sườn vào cụm Huguette, Claudine và Sở chỉ huy De Castries.' },
+    { id: 'phao_n1',  name: 'Ụ Pháo Vây Hồng Cúm (Đông Nam)', code: 'PHÁO HỒNG CÚM', french: 'Đại đoàn 351', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 3, x: 445, y: 815, hillH: 0.0, desc: 'Trận địa pháo vòng ngoài phía Đông Nam cô lập Phân khu Hồng Cúm và khóa chặt Sân bay Hồng Cúm.' },
+    { id: 'phao_n2',  name: 'Ụ Pháo Vây Hồng Cúm (Tây Nam)', code: 'PHÁO TÂY NAM', french: 'Đại đoàn 351', sector: 'Pháo binh Quân ta', type: 'vn_artillery', phase: 3, x: 155, y: 835, hillH: 0.0, desc: 'Trận địa pháo phía Tây Nam chặn đường rút chạy sang Thượng Lào của quân Pháp tại Hồng Cúm.' }
+  ];
+
+  // Nam Rom River + Tributary streams coming from East & West mountains (just like the museum photo!)
+  const RIVER_MAIN = [
+    [352, 0], [340, 95], [326, 185], [332, 265], [320, 345],
+    [318, 425], [312, 480], [298, 555], [285, 640], [268, 725],
+    [262, 815], [272, 910], [285, 1000]
+  ];
+  const TRIBUTARIES = [
+    [[585, 185], [475, 218], [395, 240], [332, 265]], // East stream near Him Lam
+    [[590, 560], [495, 555], [395, 558], [298, 555]], // East stream South of A1
+    [[30, 215], [135, 222], [235, 232], [332, 265]],  // West stream near Doc Lap / Ban Keo
+    [[35, 575], [140, 570], [225, 562], [298, 555]]   // West stream South of Muong Thanh
+  ];
+
+  // Black tactical roads connecting sectors & villages (like the museum photo!)
+  const ROAD_PATHS = [
+    [[265, 0], [265, 175], [282, 310], [278, 478], [248, 635], [242, 765], [295, 868], [295, 1000]],
+    [[595, 180], [425, 245], [375, 345], [348, 455], [342, 625], [335, 765], [295, 868]]
+  ];
+
+  // 24 Curved Red Swallow-Tail Tactical Arrows with 3-Color LED Tips!
+  // phase: 1 = Red LED, 2 = Blue LED, 3 = Amber/Yellow LED
+  const LED_ARROWS = [
+    // --- ĐỢT 1: LED ĐỎ (Him Lam, Độc Lập, Bản Kéo) ---
+    { phase: 1, p0: [215, 78],  pc: [248, 105], p1: [262, 148] }, // -> Độc Lập (Tây Bắc)
+    { phase: 1, p0: [338, 68],  pc: [312, 112], p1: [288, 148] }, // -> Độc Lập (Đông Bắc)
+    { phase: 1, p0: [485, 132], pc: [462, 175], p1: [442, 216] }, // -> Him Lam (Bắc)
+    { phase: 1, p0: [532, 205], pc: [488, 222], p1: [452, 238] }, // -> Him Lam (Đông Bắc)
+    { phase: 1, p0: [528, 275], pc: [488, 270], p1: [452, 258] }, // -> Him Lam (Đông)
+    { phase: 1, p0: [358, 212], pc: [378, 238], p1: [402, 252] }, // -> Him Lam (Tây)
+    { phase: 1, p0: [95, 272],  pc: [128, 286], p1: [158, 302] }, // -> Bản Kéo (Tây)
+    { phase: 1, p0: [108, 342], pc: [135, 332], p1: [162, 318] }, // -> Bản Kéo (Tây Nam)
+
+    // --- ĐỢT 2: LED XANH DƯƠNG (D1, D2, E1, C1, A1, Sân bay Mường Thanh, Huguette) ---
+    { phase: 2, p0: [548, 355], pc: [502, 362], p1: [465, 368] }, // -> D1
+    { phase: 2, p0: [502, 412], pc: [462, 405], p1: [428, 396] }, // -> D2
+    { phase: 2, p0: [425, 322], pc: [398, 338], p1: [375, 352] }, // -> E1
+    { phase: 2, p0: [502, 468], pc: [468, 466], p1: [438, 462] }, // -> C1
+    { phase: 2, p0: [498, 530], pc: [458, 528], p1: [422, 525] }, // -> A1 (Đợt 2)
+    { phase: 2, p0: [128, 372], pc: [175, 370], p1: [218, 368] }, // -> Sân bay Mường Thanh (Tây)
+    { phase: 2, p0: [322, 365], pc: [298, 368], p1: [275, 372] }, // -> Cắt đôi sân bay (Đông)
+    { phase: 2, p0: [138, 425], pc: [182, 428], p1: [222, 432] }, // -> Huguette
+
+    // --- ĐỢT 3: LED VÀNG CAM (Tổng công kích A1, C1, Hầm Đờ Cát, Hồng Cúm) ---
+    { phase: 3, p0: [472, 495], pc: [445, 492], p1: [418, 488] }, // -> C1/A3
+    { phase: 3, p0: [392, 568], pc: [365, 535], p1: [325, 495] }, // -> A1 tiến vào Cầu Mường Thanh
+    { phase: 3, p0: [345, 515], pc: [322, 496], p1: [298, 482] }, // -> Vượt cầu vào Hầm Đờ Cát
+    { phase: 3, p0: [165, 478], pc: [212, 478], p1: [252, 478] }, // -> Tây đánh vào Hầm Đờ Cát
+    { phase: 3, p0: [215, 558], pc: [242, 526], p1: [265, 498] }, // -> Tây Nam vào Hầm Đờ Cát
+    { phase: 3, p0: [338, 568], pc: [315, 532], p1: [292, 502] }, // -> Đông Nam vào Hầm Đờ Cát
+    { phase: 3, p0: [388, 845], pc: [352, 855], p1: [318, 864] }, // -> Hồng Cúm (Đông)
+    { phase: 3, p0: [208, 858], pc: [242, 864], p1: [274, 868] }  // -> Hồng Cúm (Tây)
+  ];
+
+  // =========================================================================
+  // 2. TERRAIN HEIGHTMAP & DUAL-STYLE COLORING (Museum Terracotta vs STEM Sand)
+  // =========================================================================
+  function hash2(ix, iy) {
+    let n = ix * 374761393 + iy * 668265263;
+    n = (n ^ (n >> 13)) * 1274126177;
+    return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+  }
+  function smoothNoise(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm(x, y) {
+    let v = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < 4; i++) { v += amp * smoothNoise(x * freq, y * freq); freq *= 2.08; amp *= 0.5; }
+    return v;
+  }
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    let t = l2 === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function polylineDist(x, y, pts) {
+    let minD = 1e9;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = distToSegment(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      if (d < minD) minD = d;
+    }
+    return minD;
+  }
+  function riverInfo(x, y) {
+    const dMain = polylineDist(x, y, RIVER_MAIN);
+    let dTrib = 1e9;
+    for (const tr of TRIBUTARIES) dTrib = Math.min(dTrib, polylineDist(x, y, tr));
+    return { main: dMain, trib: dTrib };
+  }
+  function isRoad(x, y) {
+    for (const rp of ROAD_PATHS) {
+      if (polylineDist(x, y, rp) < 2.6) return true;
+    }
+    return false;
+  }
+  function gauss(x, y, cx, cy, rx, ry, h) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    return h * Math.exp(-(dx * dx + dy * dy));
+  }
+
+  function getRawElevationMm(x, y) {
+    const valleyCenterX = 295 - (y / 1000) * 10 + Math.sin(y * 0.006) * 14;
+    const halfW = 140 + 38 * Math.exp(-Math.pow((y - 440) / 250, 2)) - 22 * Math.exp(-Math.pow((y - 100) / 140, 2));
+    const distFromCenter = Math.abs(x - valleyCenterX);
+    let rimFactor = Math.max(0, (distFromCenter - halfW) / 130);
+    if (y < 120) rimFactor = Math.max(rimFactor, ((120 - y) / 120) * 0.90);
+    if (y > 925) rimFactor = Math.max(rimFactor, ((y - 925) / 75) * Math.min(1, Math.abs(x - 290) / 95) * 0.55);
+
+    const n1 = fbm(x * 0.012 + 3.1, y * 0.012 + 1.7);
+    const n2 = fbm(x * 0.030 + 7.4, y * 0.030 + 5.2);
+    let h = Math.pow(rimFactor, 1.42) * (22 + 23 * n1) + rimFactor * 5.5 * n2;
+    h += (n2 - 0.5) * 0.35;
+
+    // Distinct sculpted tactical hills matching museum diorama!
+    h += gauss(x, y, 265, 175, 18, 28, 3.5); // Doc Lap
+    h += gauss(x, y, 425, 245, 22, 18, 3.1); // Him Lam
+    h += gauss(x, y, 442, 232, 14, 12, 2.2);
+    h += gauss(x, y, 165, 310, 18, 15, 1.6); // Ban Keo
+    h += gauss(x, y, 358, 355, 15, 14, 2.9); // E1
+    h += gauss(x, y, 448, 368, 18, 16, 3.3); // D1
+    h += gauss(x, y, 412, 392, 15, 14, 2.6); // D2
+    h += gauss(x, y, 382, 428, 14, 13, 2.4); // D3
+    h += gauss(x, y, 342, 405, 12, 12, 1.9); // A2
+    h += gauss(x, y, 422, 462, 16, 15, 3.1); // C1
+    h += gauss(x, y, 362, 488, 14, 13, 2.5); // A3
+    h += gauss(x, y, 405, 525, 21, 19, 3.7); // A1
+    h += gauss(x, y, 295, 868, 20, 18, 0.7); // Hong Cum
+
+    const rv = riverInfo(x, y);
+    if (rv.main < 11) { const t = 1 - rv.main / 11; h -= t * t * 1.9; }
+    else if (rv.trib < 6) { const t = 1 - rv.trib / 6; h -= t * t * 0.8; }
+
+    return h;
+  }
+
+  function getDisplayY(x, y, zScale) {
+    return BASE_FLOOR_MM + getRawElevationMm(x, y) * zScale;
+  }
+
+  // =========================================================================
+  // 3. MATRIX MATH & WEBGL SETUP
+  // =========================================================================
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1; xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return out;
+  }
+  function projectPoint(vpMat, wx, wy, wz, vx, vy, vw, vh) {
+    const cx = vpMat[0] * wx + vpMat[4] * wy + vpMat[8] * wz + vpMat[12];
+    const cy = vpMat[1] * wx + vpMat[5] * wy + vpMat[9] * wz + vpMat[13];
+    const cz = vpMat[2] * wx + vpMat[6] * wy + vpMat[10] * wz + vpMat[14];
+    const cw = vpMat[3] * wx + vpMat[7] * wy + vpMat[11] * wz + vpMat[15];
+    if (cw <= 0.01) return null;
+    const ndcX = cx / cw, ndcY = cy / cw, ndcZ = cz / cw;
+    if (ndcZ < -1 || ndcZ > 1) return null;
+    return { x: vx + (ndcX * 0.5 + 0.5) * vw, y: vy + (1 - (ndcY * 0.5 + 0.5)) * vh, depth: ndcZ };
+  }
+
+  const glCanvas = document.getElementById('glCanvas');
+  const hudCanvas = document.getElementById('hudCanvas');
+  const hudCtx = hudCanvas.getContext('2d');
+  let gl = null;
+  try {
+    gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('webgl2', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false })
+      || glCanvas.getContext('experimental-webgl', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: false });
+  } catch (e) { gl = null; }
+
+  let glContextLost = !gl;
+  glCanvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    glContextLost = true;
+  }, false);
+  glCanvas.addEventListener('webglcontextrestored', () => {
+    glContextLost = false;
+    location.reload();
+  }, false);
+
+  const VS_SRC = `
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    attribute vec3 aColor;
+    attribute float aIsTerrain;
+    uniform mat4 uVP;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying vec3 vWorldPos;
+    varying float vIsTerrain;
+    void main() {
+      vNormal = aNormal; vColor = aColor; vWorldPos = aPos; vIsTerrain = aIsTerrain;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+  const FS_SRC = `
+    precision mediump float;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying vec3 vWorldPos;
+    varying float vIsTerrain;
+    uniform vec3 uLightDir;
+    uniform float uShowGrid;
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 L = normalize(uLightDir);
+      vec3 L2 = normalize(vec3(-0.6, 0.5, -0.5));
+      float diff1 = max(dot(N, L), 0.0);
+      float diff2 = max(dot(N, L2), 0.0) * 0.25;
+      float hemi = 0.40 + 0.14 * N.y;
+      vec3 col = vColor * (hemi + diff1 * 0.64 + diff2);
+      if (uShowGrid > 0.5 && vIsTerrain > 0.5) {
+        float gx = abs(mod(vWorldPos.x + 300.0 + 1.0, 100.0) - 1.0);
+        float gz = abs(mod(vWorldPos.z + 500.0 + 1.0, 100.0) - 1.0);
+        if (gx < 1.2 || gz < 1.2) col = mix(col, vec3(1.0), 0.22);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  let prog = null, locPos = -1, locNorm = -1, locCol = -1, locIsTerr = -1;
+  let uVP = null, uLightDir = null, uShowGrid = null;
+  let terrainBuf = null, terrainIdxBuf = null, propsBuf = null;
+  if (gl) {
+    function compileShader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+    prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl = null;
+      glContextLost = true;
+    } else {
+      gl.useProgram(prog);
+      locPos = gl.getAttribLocation(prog, 'aPos');
+      locNorm = gl.getAttribLocation(prog, 'aNormal');
+      locCol = gl.getAttribLocation(prog, 'aColor');
+      locIsTerr = gl.getAttribLocation(prog, 'aIsTerrain');
+      uVP = gl.getUniformLocation(prog, 'uVP');
+      uLightDir = gl.getUniformLocation(prog, 'uLightDir');
+      uShowGrid = gl.getUniformLocation(prog, 'uShowGrid');
+      terrainBuf = gl.createBuffer();
+      terrainIdxBuf = gl.createBuffer();
+      propsBuf = gl.createBuffer();
+    }
+  }
+  let terrainIndexCount = 0;
+  let propsVertexCount = 0;
+
+  // =========================================================================
+  // 4. TERRAIN MESH BUILDER
+  // =========================================================================
+  const NX = 72, NY = 120;
+  const rawGrid = new Float32Array((NX + 1) * (NY + 1));
+  for (let iy = 0; iy <= NY; iy++) {
+    const y = (iy / NY) * BOARD_L;
+    for (let ix = 0; ix <= NX; ix++) {
+      rawGrid[iy * (NX + 1) + ix] = getRawElevationMm((ix / NX) * BOARD_W, y);
+    }
+  }
+
+  function terrainLandColor(x, y, rawH, styleMode) {
+    const p = smoothNoise(x * 0.065, y * 0.065);
+    if (styleMode === 'museum') {
+      if (rawH < 1.1) return [0.80 + 0.04 * p, 0.54 + 0.04 * p, 0.39 + 0.03 * p];
+      if (rawH < 6.2) {
+        const u = (rawH - 1.1) / 5.1;
+        const t = u * u * (3 - 2 * u); // Smoothstep hillside gradient
+        return [
+          (0.79 + 0.03 * p) * (1 - t) + (0.24 + 0.04 * p) * t,
+          (0.54 + 0.03 * p) * (1 - t) + (0.41 + 0.05 * p) * t,
+          (0.39 + 0.02 * p) * (1 - t) + (0.21 + 0.03 * p) * t
+        ];
+      }
+      const t = Math.min(1, (rawH - 6.2) / 22);
+      return [0.24 + 0.06 * p - 0.04 * t, 0.42 + 0.07 * p - 0.06 * t, 0.21 + 0.04 * p];
+    } else {
+      if (rawH < 1.1) return [0.78 + 0.05 * p, 0.70 + 0.04 * p, 0.51 + 0.03 * p];
+      if (rawH < 6.2) {
+        const u = (rawH - 1.1) / 5.1;
+        const t = u * u * (3 - 2 * u);
+        return [0.74 * (1 - t) + 0.38 * t, 0.66 * (1 - t) + 0.34 * t, 0.48 * (1 - t) + 0.28 * t];
+      }
+      return [0.34 + 0.07 * p, 0.30 + 0.06 * p, 0.27 + 0.05 * p];
+    }
+  }
+
+  function terrainVertexColor(x, y, rawH, styleMode) {
+    const rv = riverInfo(x, y);
+    if (rv.main < 7.5 || rv.trib < 4.2) {
+      return [0.18, 0.50, 0.86]; // Vivid blue river & streams
+    }
+    if (isRoad(x, y)) {
+      return styleMode === 'museum' ? [0.16, 0.14, 0.13] : [0.64, 0.52, 0.38]; // Crisp black road lines in museum mode!
+    }
+    return terrainLandColor(x, y, rawH, styleMode);
+  }
+
+  function pushQuadIndexed(verts, indices, p0, p1, p2, p3, n, col, isTerr) {
+    const base = verts.length / 10;
+    for (const p of [p0, p1, p2, p3]) verts.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], isTerr);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  function rebuildTerrainGeometry() {
+    const zScale = state.zScale;
+    const verts = [], indices = [];
+    const dx = BOARD_W / NX, dy = BOARD_L / NY;
+
+    for (let iy = 0; iy <= NY; iy++) {
+      const y = (iy / NY) * BOARD_L, wz = y - 500;
+      for (let ix = 0; ix <= NX; ix++) {
+        const x = (ix / NX) * BOARD_W, wx = x - 300;
+        const idx = iy * (NX + 1) + ix;
+        const rh = rawGrid[idx];
+        const wy = BASE_FLOOR_MM + rh * zScale;
+
+        const hL = BASE_FLOOR_MM + rawGrid[iy * (NX + 1) + Math.max(0, ix - 1)] * zScale;
+        const hR = BASE_FLOOR_MM + rawGrid[iy * (NX + 1) + Math.min(NX, ix + 1)] * zScale;
+        const hU = BASE_FLOOR_MM + rawGrid[Math.max(0, iy - 1) * (NX + 1) + ix] * zScale;
+        const hD = BASE_FLOOR_MM + rawGrid[Math.min(NY, iy + 1) * (NX + 1) + ix] * zScale;
+        let nx = (hL - hR) / (2 * dx), ny = 1.0, nz = (hU - hD) / (2 * dy);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        const col = terrainVertexColor(x, y, rh, state.styleMode);
+        verts.push(wx, wy, wz, nx / len, ny / len, nz / len, col[0], col[1], col[2], 1.0);
+      }
+    }
+
+    for (let iy = 0; iy < NY; iy++) for (let ix = 0; ix < NX; ix++) {
+      const a = iy * (NX + 1) + ix, b = a + 1, c = a + (NX + 1), d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+
+    const soilCol = [0.36, 0.27, 0.21];
+    for (let ix = 0; ix < NX; ix++) {
+      const x0 = (ix / NX) * BOARD_W - 300, x1 = ((ix + 1) / NX) * BOARD_W - 300;
+      const h0 = BASE_FLOOR_MM + rawGrid[ix] * zScale, h1 = BASE_FLOOR_MM + rawGrid[ix + 1] * zScale;
+      pushQuadIndexed(verts, indices, [x0, h0, -500], [x1, h1, -500], [x1, 0, -500], [x0, 0, -500], [0, 0, -1], soilCol, 0);
+    }
+    for (let ix = 0; ix < NX; ix++) {
+      const x0 = (ix / NX) * BOARD_W - 300, x1 = ((ix + 1) / NX) * BOARD_W - 300;
+      const h0 = BASE_FLOOR_MM + rawGrid[NY * (NX + 1) + ix] * zScale, h1 = BASE_FLOOR_MM + rawGrid[NY * (NX + 1) + ix + 1] * zScale;
+      pushQuadIndexed(verts, indices, [x1, h1, 500], [x0, h0, 500], [x0, 0, 500], [x1, 0, 500], [0, 0, 1], soilCol, 0);
+    }
+    for (let iy = 0; iy < NY; iy++) {
+      const z0 = (iy / NY) * BOARD_L - 500, z1 = ((iy + 1) / NY) * BOARD_L - 500;
+      const h0 = BASE_FLOOR_MM + rawGrid[iy * (NX + 1)] * zScale, h1 = BASE_FLOOR_MM + rawGrid[(iy + 1) * (NX + 1)] * zScale;
+      pushQuadIndexed(verts, indices, [-300, h1, z1], [-300, h0, z0], [-300, 0, z0], [-300, 0, z1], [-1, 0, 0], soilCol, 0);
+    }
+    for (let iy = 0; iy < NY; iy++) {
+      const z0 = (iy / NY) * BOARD_L - 500, z1 = ((iy + 1) / NY) * BOARD_L - 500;
+      const h0 = BASE_FLOOR_MM + rawGrid[iy * (NX + 1) + NX] * zScale, h1 = BASE_FLOOR_MM + rawGrid[(iy + 1) * (NX + 1) + NX] * zScale;
+      pushQuadIndexed(verts, indices, [300, h0, z0], [300, h1, z1], [300, 0, z1], [300, 0, z0], [1, 0, 0], soilCol, 0);
+    }
+
+    const woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14];
+    const pw = 308, pl = 508, ph = -62; // 62mm hollow wooden cabinet for Ø52mm flush speakers + ESP32/battery!
+    pushQuadIndexed(verts, indices, [-pw, 0, -pl], [pw, 0, -pl], [pw, 0, pl], [-pw, 0, pl], [0, 1, 0], woodTop, 0);
+    pushQuadIndexed(verts, indices, [-pw, 0, -pl], [pw, 0, -pl], [pw, ph, -pl], [-pw, ph, -pl], [0, 0, -1], woodDark, 0);
+    pushQuadIndexed(verts, indices, [pw, 0, pl], [-pw, 0, pl], [-pw, ph, pl], [pw, ph, pl], [0, 0, 1], woodDark, 0);
+    pushQuadIndexed(verts, indices, [-pw, 0, pl], [-pw, 0, -pl], [-pw, ph, -pl], [-pw, ph, pl], [-1, 0, 0], woodDark, 0);
+    pushQuadIndexed(verts, indices, [pw, 0, -pl], [pw, 0, pl], [pw, ph, pl], [pw, ph, -pl], [1, 0, 0], woodDark, 0);
+    pushQuadIndexed(verts, indices, [-pw, ph, pl], [pw, ph, pl], [pw, ph, -pl], [-pw, ph, -pl], [0, -1, 0], [0.15, 0.10, 0.06], 0);
+
+    if (!gl || glContextLost) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, terrainBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, terrainIdxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    terrainIndexCount = indices.length;
+  }
+
+  // =========================================================================
+  // 5. 3D PROPS (Silver Corrugated Bunkers, Barbed Wire, Trees, Optional STEM Props)
+  // =========================================================================
+  function pushTri(arr, a, b, c, n, col) {
+    arr.push(
+      a[0], a[1], a[2], n[0], n[1], n[2], col[0], col[1], col[2], 0,
+      b[0], b[1], b[2], n[0], n[1], n[2], col[0], col[1], col[2], 0,
+      c[0], c[1], c[2], n[0], n[1], n[2], col[0], col[1], col[2], 0
+    );
+  }
+  function rotY(p, cx, cz, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const dx = p[0] - cx, dz = p[2] - cz;
+    return [cx + dx * c - dz * s, p[1], cz + dx * s + dz * c];
+  }
+  function pushRotBox(arr, cx, cy, cz, sx, sy, sz, ang, col) {
+    const hx = sx / 2, hz = sz / 2;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const pts = [
+      [-hx, 0, -hz], [hx, 0, -hz], [hx, 0, hz], [-hx, 0, hz],
+      [-hx, sy, -hz], [hx, sy, -hz], [hx, sy, hz], [-hx, sy, hz]
+    ].map(p => [cx + p[0] * c - p[2] * s, cy + p[1], cz + p[0] * s + p[2] * c]);
+    const nF = [-s, 0, c], nB = [s, 0, -c], nL = [-c, 0, -s], nR = [c, 0, s];
+    pushTri(arr, pts[4], pts[7], pts[6], [0, 1, 0], col); pushTri(arr, pts[4], pts[6], pts[5], [0, 1, 0], col);
+    pushTri(arr, pts[7], pts[3], pts[2], nF, col); pushTri(arr, pts[7], pts[2], pts[6], nF, col);
+    pushTri(arr, pts[5], pts[1], pts[0], nB, col); pushTri(arr, pts[5], pts[0], pts[4], nB, col);
+    pushTri(arr, pts[4], pts[0], pts[3], nL, col); pushTri(arr, pts[4], pts[3], pts[7], nL, col);
+    pushTri(arr, pts[6], pts[2], pts[1], nR, col); pushTri(arr, pts[6], pts[1], pts[5], nR, col);
+  }
+
+  // Metallic Silver Corrugated Quonset Bunker (iconic symbol in museum photo!)
+  function addSilverBunker(arr, xMm, yMm, scale, ang, withFlag, captured) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale) - 0.3;
+    const r = 7.5 * scale, len = 15 * scale;
+    const segs = 6, ribs = 5;
+    for (let rb = 0; rb < ribs; rb++) {
+      const z0 = -len / 2 + (rb / ribs) * len, z1 = -len / 2 + ((rb + 1) / ribs) * len;
+      const col = rb % 2 === 0 ? [0.80, 0.82, 0.85] : [0.56, 0.58, 0.62];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+        const p0 = rotY([cx + Math.cos(a0) * r, cy + Math.sin(a0) * r * 0.85, cz + z0], cx, cz, ang);
+        const p1 = rotY([cx + Math.cos(a1) * r, cy + Math.sin(a1) * r * 0.85, cz + z0], cx, cz, ang);
+        const p2 = rotY([cx + Math.cos(a1) * r, cy + Math.sin(a1) * r * 0.85, cz + z1], cx, cz, ang);
+        const p3 = rotY([cx + Math.cos(a0) * r, cy + Math.sin(a0) * r * 0.85, cz + z1], cx, cz, ang);
+        const am = (a0 + a1) / 2;
+        pushTri(arr, p0, p1, p2, [Math.cos(am), Math.sin(am), 0], col);
+        pushTri(arr, p0, p2, p3, [Math.cos(am), Math.sin(am), 0], col);
+      }
+    }
+    if (withFlag) {
+      pushRotBox(arr, cx, cy + r * 0.85, cz, 1.2, 22, 1.2, 0, [0.92, 0.92, 0.92]);
+      if (captured) {
+        pushRotBox(arr, cx + 6, cy + r * 0.85 + 15, cz, 11, 6.5, 1.0, 0, [0.90, 0.14, 0.14]);
+        pushRotBox(arr, cx + 6, cy + r * 0.85 + 17, cz, 3.0, 2.8, 1.3, 0, [0.98, 0.84, 0.14]);
+      } else {
+        // French tricolor flag (Blue-White-Red like in the museum photo!)
+        pushRotBox(arr, cx + 2.5, cy + r * 0.85 + 15, cz, 3.6, 6.5, 1.0, 0, [0.12, 0.28, 0.72]);
+        pushRotBox(arr, cx + 6.1, cy + r * 0.85 + 15, cz, 3.6, 6.5, 1.0, 0, [0.95, 0.95, 0.96]);
+        pushRotBox(arr, cx + 9.7, cy + r * 0.85 + 15, cz, 3.6, 6.5, 1.0, 0, [0.86, 0.16, 0.18]);
+      }
+    }
+  }
+
+  // 3D Coiled Barbed-Wire Perimeter Ring (around De Castries HQ & Hong Cum!)
+  function addBarbedWireRing(arr, cxMm, cyMm, rx, ry, count) {
+    const col = [0.22, 0.18, 0.16];
+    const stepCount = Math.min(count, 16);
+    for (let i = 0; i < stepCount; i++) {
+      const a = (i / stepCount) * Math.PI * 2;
+      const xm = cxMm + Math.cos(a) * rx;
+      const ym = cyMm + Math.sin(a) * ry;
+      const wy = getDisplayY(xm, ym, state.zScale);
+      pushRotBox(arr, xm - 300, wy, ym - 500, 2.2, 5.2, 5.2, a + 0.4, col);
+    }
+  }
+
+  // Miniature Tree (dark green trees placed at villages in the museum photo!)
+  function addTree(arr, xMm, yMm, scale) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale);
+    pushRotBox(arr, cx, cy, cz, 2.2 * scale, 6.5 * scale, 2.2 * scale, 0, [0.34, 0.22, 0.14]);
+    pushRotBox(arr, cx, cy + 5.5 * scale, cz, 10 * scale, 8 * scale, 10 * scale, 0.4, [0.14, 0.34, 0.15]);
+    pushRotBox(arr, cx + 1.5, cy + 10 * scale, cz - 1, 7.5 * scale, 6.5 * scale, 7.5 * scale, 1.1, [0.18, 0.42, 0.18]);
+  }
+
+  // Optional STEM Props (Tanks, Artillery, Soldiers, Trenches)
+  function addTank(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500, cy = getDisplayY(xMm, yMm, state.zScale);
+    pushRotBox(arr, cx, cy, cz, 11.5, 3.0, 18.5, ang, [0.22, 0.24, 0.22]);
+    pushRotBox(arr, cx, cy + 2.0, cz, 9.5, 3.5, 17, ang, [0.54, 0.62, 0.54]);
+    pushRotBox(arr, cx, cy + 5.5, cz - 1, 7, 3.2, 8, ang, [0.46, 0.54, 0.46]);
+    const b = rotY([cx, cy + 6.8, cz - 9.5], cx, cz, ang);
+    pushRotBox(arr, b[0], b[1], b[2], 1.4, 1.4, 11, ang, [0.32, 0.36, 0.32]);
+  }
+  function addArtillery(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500, cy = getDisplayY(xMm, yMm, state.zScale);
+    const wL = rotY([cx - 4.8, cy, cz], cx, cz, ang), wR = rotY([cx + 4.8, cy, cz], cx, cz, ang);
+    pushRotBox(arr, wL[0], wL[1], wL[2], 1.8, 5.8, 5.8, ang, [0.16, 0.18, 0.18]);
+    pushRotBox(arr, wR[0], wR[1], wR[2], 1.8, 5.8, 5.8, ang, [0.16, 0.18, 0.18]);
+    pushRotBox(arr, cx, cy + 2.8, cz - 1.2, 7.5, 5.5, 1.3, ang, [0.24, 0.28, 0.26]);
+    const br = rotY([cx, cy + 4.8, cz - 6], cx, cz, ang);
+    pushRotBox(arr, br[0], br[1], br[2], 1.8, 1.8, 13, ang, [0.16, 0.18, 0.18]);
+  }
+  function addSoldier(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500, cy = getDisplayY(xMm, yMm, state.zScale);
+    pushRotBox(arr, cx, cy, cz, 4.5, 0.8, 4.5, ang, [0.16, 0.42, 0.24]);
+    pushRotBox(arr, cx, cy + 0.8, cz, 2.5, 6.8, 2.0, ang, [0.16, 0.42, 0.24]);
+    pushRotBox(arr, cx, cy + 7.6, cz, 2.2, 2.2, 2.2, ang, [0.14, 0.36, 0.20]);
+  }
+  function addHeaderBannerStand(arr) {
+    const baseY = getDisplayY(300, 12, state.zScale), poleH = 82;
+    pushRotBox(arr, -110, baseY - 2, -492, 4.5, poleH, 4.5, 0, [0.85, 0.85, 0.88]);
+    pushRotBox(arr, 110, baseY - 2, -492, 4.5, poleH, 4.5, 0, [0.85, 0.85, 0.88]);
+    pushRotBox(arr, 0, baseY + poleH - 36, -492, 290, 56, 3.5, 0, [0.97, 0.97, 0.96]);
+    pushRotBox(arr, 0, baseY + poleH + 18, -491, 290, 3.0, 4.0, 0, [0.84, 0.16, 0.16]);
+    pushRotBox(arr, 0, baseY + poleH - 37, -491, 290, 3.0, 4.0, 0, [0.84, 0.16, 0.16]);
+  }
+
+  // =========================================================================
+  // 5B. HIGH-DETAIL 3D-PRINTABLE RUNWAY + C-47 DAKOTA / F8F BEARCAT ON DIORAMA
+  // =========================================================================
+  function triNorm(a, b, c) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  }
+  function pushTriAuto(arr, a, b, c, col) {
+    pushTri(arr, a, b, c, triNorm(a, b, c), col);
+  }
+  function pushQuadAuto(arr, a, b, c, d, col) {
+    pushTriAuto(arr, a, b, c, col);
+    pushTriAuto(arr, a, c, d, col);
+  }
+  function toWorldRot(lx, ly, lz, cx, cy, cz, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    return [cx + lx * c - lz * s, cy + ly, cz + lx * s + lz * c];
+  }
+  function pushLocalBox(arr, lx, ly, lz, sx, sy, sz, cx, cy, cz, ang, col) {
+    const p = toWorldRot(lx, ly, lz, cx, cy, cz, ang);
+    pushRotBox(arr, p[0], p[1], p[2], sx, sy, sz, ang, col);
+  }
+  function pushLocalLoftZ(arr, sections, segs, col, xOff, cx, cy, cz, ang) {
+    const rings = sections.map(s => {
+      const ring = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        ring.push(toWorldRot(xOff + Math.cos(a) * s.rx, s.yOff + Math.sin(a) * s.ry, s.z, cx, cy, cz, ang));
+      }
+      return ring;
+    });
+    for (let k = 0; k < rings.length - 1; k++) {
+      for (let i = 0; i < segs; i++) {
+        const ni = (i + 1) % segs;
+        pushQuadAuto(arr, rings[k][i], rings[k + 1][i], rings[k + 1][ni], rings[k][ni], col);
+      }
+    }
+    const f = sections[0], l = sections[sections.length - 1];
+    const c0 = toWorldRot(xOff, f.yOff, f.z, cx, cy, cz, ang);
+    const c1 = toWorldRot(xOff, l.yOff, l.z, cx, cy, cz, ang);
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      pushTriAuto(arr, c0, rings[0][ni], rings[0][i], col);
+      pushTriAuto(arr, c1, rings[rings.length - 1][i], rings[rings.length - 1][ni], col);
+    }
+  }
+  function pushLocalWingPair(arr, yR, yT, zLR, zTR, zLT, zTT, halfSpan, tR, tT, cx, cy, cz, ang, col) {
+    for (const side of [-1, 1]) {
+      const x1 = side * halfSpan;
+      const rPts = [
+        [0, yR, zLR], [0, yR + tR * 0.65, zLR + (zTR - zLR) * 0.35],
+        [0, yR, zTR], [0, yR - tR * 0.35, zLR + (zTR - zLR) * 0.35]
+      ].map(p => toWorldRot(p[0], p[1], p[2], cx, cy, cz, ang));
+      const tPts = [
+        [x1, yT, zLT], [x1, yT + tT * 0.65, zLT + (zTT - zLT) * 0.35],
+        [x1, yT, zTT], [x1, yT - tT * 0.35, zLT + (zTT - zLT) * 0.35]
+      ].map(p => toWorldRot(p[0], p[1], p[2], cx, cy, cz, ang));
+      for (let i = 0; i < 4; i++) {
+        const ni = (i + 1) % 4;
+        if (side === 1) pushQuadAuto(arr, rPts[i], tPts[i], tPts[ni], rPts[ni], col);
+        else pushQuadAuto(arr, rPts[ni], tPts[ni], tPts[i], rPts[i], col);
+      }
+    }
+  }
+  function pushLocalVertTail(arr, yB, yT, zLB, zTB, zLT, zTT, thB, thT, cx, cy, cz, ang, col) {
+    const pts = [
+      [-thB / 2, yB, zLB], [thB / 2, yB, zLB], [-thB / 3, yB, zTB], [thB / 3, yB, zTB],
+      [-thT / 2, yT, zLT], [thT / 2, yT, zLT], [-thT / 3, yT, zTT], [thT / 3, yT, zTT]
+    ].map(p => toWorldRot(p[0], p[1], p[2], cx, cy, cz, ang));
+    pushQuadAuto(arr, pts[0], pts[4], pts[6], pts[2], col);
+    pushQuadAuto(arr, pts[3], pts[7], pts[5], pts[1], col);
+    pushQuadAuto(arr, pts[1], pts[5], pts[4], pts[0], col);
+    pushQuadAuto(arr, pts[2], pts[6], pts[7], pts[3], col);
+    pushQuadAuto(arr, pts[4], pts[5], pts[7], pts[6], col);
+  }
+
+  function addRunway3D(arr, xMm, yMm, L, W, H, ang) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale) + 0.4;
+    const baseCol = [0.18, 0.20, 0.23], edgeCol = [0.35, 0.30, 0.24], whiteCol = [0.96, 0.97, 0.98], pspCol = [0.24, 0.26, 0.30];
+    // Earth bevel base + steel runway slab
+    pushLocalBox(arr, 0, 0, 0, W + 4, H * 0.55, L + 4, cx, cy, cz, ang, edgeCol);
+    pushLocalBox(arr, 0, H * 0.55, 0, W, H * 0.45, L, cx, cy, cz, ang, baseCol);
+    // PSP planking ribs
+    const ribs = Math.floor(L / 6);
+    for (let i = -Math.floor(ribs / 2) + 1; i < Math.floor(ribs / 2); i++) {
+      pushLocalBox(arr, 0, H, i * 6, W - 2.4, 0.25, 1.0, cx, cy, cz, ang, pspCol);
+    }
+    // Raised 0.65mm white markings (side edges, threshold piano keys, dashed centerline)
+    const mh = 0.65;
+    pushLocalBox(arr, -(W / 2 - 1.6), H, 0, 1.1, mh, L - 4, cx, cy, cz, ang, whiteCol);
+    pushLocalBox(arr,  (W / 2 - 1.6), H, 0, 1.1, mh, L - 4, cx, cy, cz, ang, whiteCol);
+    for (const endS of [-1, 1]) {
+      for (let k = -2; k <= 2; k++) {
+        if (k === 0) continue;
+        pushLocalBox(arr, k * (W * 0.16), H, endS * (L / 2 - 5.5), W * 0.08, mh, 6.2, cx, cy, cz, ang, whiteCol);
+      }
+    }
+    const dashes = Math.floor((L - 22) / 11);
+    for (let i = 0; i < dashes; i++) {
+      pushLocalBox(arr, 0, H, -((dashes - 1) * 11) / 2 + i * 11, 1.3, mh, 5.8, cx, cy, cz, ang, whiteCol);
+    }
+    return cy + H;
+  }
+
+  function addC47OnRunway(arr, xMm, yMm, yDeck, s, ang) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const bodyCol = [0.22, 0.34, 0.25], wingCol = [0.27, 0.40, 0.30], propCol = [0.15, 0.16, 0.18];
+    const fY = 5.0 * s;
+    pushLocalLoftZ(arr, [
+      { z: -13.5 * s, yOff: fY - 0.3 * s, rx: 0.4 * s, ry: 0.4 * s },
+      { z: -12.0 * s, yOff: fY - 0.1 * s, rx: 1.5 * s, ry: 1.5 * s },
+      { z: -9.5 * s,  yOff: fY + 0.4 * s, rx: 2.2 * s, ry: 2.3 * s },
+      { z: -5.5 * s,  yOff: fY + 0.5 * s, rx: 2.35 * s, ry: 2.55 * s },
+      { z: 2.5 * s,   yOff: fY + 0.4 * s, rx: 2.25 * s, ry: 2.4 * s },
+      { z: 9.5 * s,   yOff: fY + 0.2 * s, rx: 1.4 * s, ry: 1.55 * s },
+      { z: 14.2 * s,  yOff: fY + 0.1 * s, rx: 0.5 * s, ry: 0.65 * s }
+    ], 12, bodyCol, 0, cx, yDeck, cz, ang);
+    pushLocalBox(arr, 0, fY + 1.5 * s, -9.6 * s, 3.0 * s, 1.3 * s, 2.4 * s, cx, yDeck, cz, ang, [0.12, 0.20, 0.30]);
+    // Tapered wings (38mm * s)
+    pushLocalWingPair(arr, fY - 1.0 * s, fY - 0.1 * s, -6.2 * s, 1.2 * s, -1.2 * s, 2.2 * s, 19.0 * s, 2.2 * s, 1.3 * s, cx, yDeck, cz, ang, wingCol);
+    // Twin engines + props + landing gear
+    for (const side of [-1, 1]) {
+      const ex = side * 6.4 * s, ey = fY - 0.9 * s;
+      pushLocalLoftZ(arr, [
+        { z: -8.6 * s, yOff: ey, rx: 1.25 * s, ry: 1.25 * s },
+        { z: -7.6 * s, yOff: ey, rx: 1.55 * s, ry: 1.55 * s },
+        { z: -3.2 * s, yOff: ey, rx: 1.45 * s, ry: 1.45 * s },
+        { z: 0.2 * s,  yOff: ey, rx: 0.65 * s, ry: 0.65 * s }
+      ], 10, [0.36, 0.40, 0.38], ex, cx, yDeck, cz, ang);
+      pushLocalBox(arr, ex, ey - 2.6 * s, -9.1 * s, 0.9 * s, 5.2 * s, 0.8 * s, cx, yDeck, cz, ang, propCol);
+      pushLocalBox(arr, ex, ey - 0.45 * s, -9.1 * s, 5.2 * s, 0.9 * s, 0.8 * s, cx, yDeck, cz, ang, propCol);
+      pushLocalBox(arr, ex, 0, -5.2 * s, 1.6 * s, 4.4 * s, 2.4 * s, cx, yDeck, cz, ang, propCol);
+    }
+    // Tail
+    pushLocalWingPair(arr, fY + 0.4 * s, fY + 0.4 * s, 9.6 * s, 13.6 * s, 11.2 * s, 13.5 * s, 7.2 * s, 1.3 * s, 1.0 * s, cx, yDeck, cz, ang, wingCol);
+    pushLocalVertTail(arr, fY + 0.5 * s, fY + 6.4 * s, 7.6 * s, 13.8 * s, 10.8 * s, 13.5 * s, 1.5 * s, 1.0 * s, cx, yDeck, cz, ang, wingCol);
+  }
+
+  // Vietnamese Mountain-Dug Artillery Bunker (Hầm pháo khoét sườn núi + nóc ngụy trang xanh + nòng pháo 105mm/37mm)
+  const VN_ARTILLERY_LIST = [
+    { x: 485, y: 165, tx: 425, ty: 245, aa: false }, // ĐB 1 -> Him Lam
+    { x: 515, y: 225, tx: 425, ty: 245, aa: false }, // ĐB 2 -> Him Lam
+    { x: 140, y: 145, tx: 265, ty: 175, aa: false }, // TB 1 -> Độc Lập
+    { x: 105, y: 240, tx: 252, ty: 365, aa: true  }, // Cao xạ 37mm -> Sân bay MT
+    { x: 525, y: 430, tx: 422, ty: 462, aa: false }, // Đông 1 -> D1/C1
+    { x: 515, y: 520, tx: 405, ty: 525, aa: false }, // Đông 2 -> A1
+    { x: 85,  y: 460, tx: 278, ty: 478, aa: false }, // Tây -> Hầm Đờ Cát
+    { x: 445, y: 815, tx: 295, ty: 868, aa: false }, // Nam Đ -> Hồng Cúm
+    { x: 155, y: 835, tx: 295, ty: 868, aa: false }  // Nam T -> Hồng Cúm
+  ];
+
+  // Detailed Cylinder helper in local rotated space (for cannon barrels, logs, V-trails!)
+  function pushLocalCyl(arr, p0L, p1L, r0, r1, segs, cx, cy, cz, ang, col) {
+    const p0 = toWorldRot(p0L[0], p0L[1], p0L[2], cx, cy, cz, ang);
+    const p1 = toWorldRot(p1L[0], p1L[1], p1L[2], cx, cy, cz, ang);
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ax = dx / len, ay = dy / len, az = dz / len;
+    const ref = Math.abs(ay) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let ux = ay * ref[2] - az * ref[1], uy = az * ref[0] - ax * ref[2], uz = ax * ref[1] - ay * ref[0];
+    const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    const vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
+    const ring0 = [], ring1 = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      ring0.push([p0[0] + (ux * ca + vx * sa) * r0, p0[1] + (uy * ca + vy * sa) * r0, p0[2] + (uz * ca + vz * sa) * r0]);
+      ring1.push([p1[0] + (ux * ca + vx * sa) * r1, p1[1] + (uy * ca + vy * sa) * r1, p1[2] + (uz * ca + vz * sa) * r1]);
+    }
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      pushQuadAuto(arr, ring0[i], ring1[i], ring1[ni], ring0[ni], col);
+      pushTriAuto(arr, p0, ring0[ni], ring0[i], col);
+      pushTriAuto(arr, p1, ring1[i], ring1[ni], col);
+    }
+  }
+
+  // Detailed 105mm M2A1 Howitzer in local space (used both ON diorama & in CAD Studio tab!)
+  function addDetailedHowitzer105(arr, cx, cy, cz, s, ang, yOff) {
+    const gunG = [0.22, 0.34, 0.22], steel = [0.16, 0.18, 0.20], tire = [0.11, 0.12, 0.13];
+    const ay = yOff + 4.4 * s, az = -2.2 * s;
+    // Wheels + axle
+    pushLocalCyl(arr, [-7.7 * s, ay, az], [-5.1 * s, ay, az], 4.4 * s, 4.4 * s, 10, cx, cy, cz, ang, tire);
+    pushLocalCyl(arr, [ 5.1 * s, ay, az], [ 7.7 * s, ay, az], 4.4 * s, 4.4 * s, 10, cx, cy, cz, ang, tire);
+    pushLocalCyl(arr, [-6.8 * s, ay, az], [ 6.8 * s, ay, az], 1.0 * s, 1.0 * s, 8,  cx, cy, cz, ang, gunG);
+    // Split V-trails + recoil spades
+    for (const side of [-1, 1]) {
+      pushLocalCyl(arr, [side * 2.2 * s, ay - 0.5 * s, az + 1.0 * s], [side * 5.6 * s, yOff + 0.9 * s, 11.5 * s], 0.95 * s, 0.85 * s, 6, cx, cy, cz, ang, gunG);
+      pushLocalBox(arr, side * 5.8 * s, yOff, 12.2 * s, 2.8 * s, 2.4 * s, 1.4 * s, cx, cy, cz, ang, steel);
+    }
+    // Carriage + Sloped Steel Shield
+    pushLocalBox(arr, 0, ay - 0.8 * s, az + 0.5 * s, 4.2 * s, 3.2 * s, 4.8 * s, cx, cy, cz, ang, gunG);
+    pushLocalBox(arr, 0, ay - 1.4 * s, az - 1.8 * s, 10.6 * s, 7.6 * s, 1.1 * s, cx, cy, cz, ang, gunG);
+    // Breech + Recoil + 105mm Barrel elevated 14 deg
+    const el = 0.24;
+    const b0 = [0, ay + 2.2 * s, az + 2.6 * s];
+    const b1 = [0, ay + 2.2 * s + Math.sin(el) * 19.5 * s, az + 2.6 * s - Math.cos(el) * 19.5 * s];
+    pushLocalBox(arr, 0, ay + 1.2 * s, az + 2.0 * s, 2.8 * s, 2.6 * s, 4.4 * s, cx, cy, cz, ang, steel);
+    pushLocalCyl(arr, [0, ay + 1.1 * s, az + 1.5 * s], [0, ay + 1.1 * s + Math.sin(el) * 9.5 * s, az + 1.5 * s - Math.cos(el) * 9.5 * s], 0.9 * s, 0.85 * s, 8, cx, cy, cz, ang, gunG);
+    pushLocalCyl(arr, b0, b1, 1.35 * s, 0.95 * s, 10, cx, cy, cz, ang, steel);
+  }
+
+  function addDetailedVn105Bunker(arr, cx, cy, cz, s, ang, explode) {
+    const earth = [0.38, 0.27, 0.18], floor = [0.54, 0.44, 0.32], log = [0.46, 0.30, 0.17], ammo = [0.24, 0.36, 0.20];
+    const camo1 = [0.22, 0.56, 0.18], camo2 = [0.30, 0.66, 0.20];
+    const bH = 2.8 * s, wH = 11.2 * s;
+    const isFullCad = s >= 0.85;
+    // Base + U-shaped earth walls + front blast parapet
+    pushLocalBox(arr, 0, 0, 2 * s, 38 * s, bH, 36 * s, cx, cy, cz, ang, earth);
+    pushLocalBox(arr, 0, bH, 2 * s, 28 * s, 0.4 * s, 28 * s, cx, cy, cz, ang, floor);
+    pushLocalBox(arr, -15.5 * s, bH, 3.5 * s, 7.0 * s, wH, 31 * s, cx, cy, cz, ang, earth);
+    pushLocalBox(arr,  15.5 * s, bH, 3.5 * s, 7.0 * s, wH, 31 * s, cx, cy, cz, ang, earth);
+    pushLocalBox(arr,   0,       bH, 16.5 * s, 38 * s, wH + 1.0 * s, 7.0 * s, cx, cy, cz, ang, earth);
+    pushLocalBox(arr,   0,       bH, -13.5 * s, 26 * s, 3.2 * s, 3.8 * s, cx, cy, cz, ang, earth);
+    if (isFullCad) {
+      for (let i = -3; i <= 4; i++) {
+        pushLocalCyl(arr, [-11.8 * s, bH, i * 3.0 * s], [-11.8 * s, bH + wH, i * 3.0 * s], 1.15 * s, 1.15 * s, 6, cx, cy, cz, ang, log);
+        pushLocalCyl(arr, [ 11.8 * s, bH, i * 3.0 * s], [ 11.8 * s, bH + wH, i * 3.0 * s], 1.15 * s, 1.15 * s, 6, cx, cy, cz, ang, log);
+      }
+      pushLocalBox(arr, -9.2 * s, bH + 0.4 * s, 8.5 * s, 3.6 * s, 2.4 * s, 5.2 * s, cx, cy, cz, ang, ammo);
+      pushLocalBox(arr,  9.2 * s, bH + 0.4 * s, 8.5 * s, 3.6 * s, 2.4 * s, 5.2 * s, cx, cy, cz, ang, ammo);
+      addDetailedHowitzer105(arr, cx, cy, cz, s, ang, bH + 0.4 * s + explode * 0.65);
+    } else {
+      // Lightweight diorama howitzer (wheels + shield + barrel)
+      const ay = bH + 4.4 * s, az = -2.2 * s;
+      pushLocalBox(arr, -6.4 * s, bH + 0.4 * s, az, 2.2 * s, 8.5 * s, 8.5 * s, cx, cy, cz, ang, [0.11, 0.12, 0.13]);
+      pushLocalBox(arr,  6.4 * s, bH + 0.4 * s, az, 2.2 * s, 8.5 * s, 8.5 * s, cx, cy, cz, ang, [0.11, 0.12, 0.13]);
+      pushLocalBox(arr, 0, ay - 1.4 * s, az - 1.8 * s, 10.6 * s, 7.6 * s, 1.4 * s, cx, cy, cz, ang, [0.22, 0.34, 0.22]);
+      const el = 0.24;
+      pushLocalCyl(arr, [0, ay + 2.2 * s, az + 2.6 * s], [0, ay + 2.2 * s + Math.sin(el) * 19.5 * s, az + 2.6 * s - Math.cos(el) * 19.5 * s], 1.4 * s, 1.0 * s, 6, cx, cy, cz, ang, [0.16, 0.18, 0.20]);
+    }
+    // Timber ceiling beams + green camouflage roof
+    const rY = bH + wH + explode * 1.45;
+    if (isFullCad) {
+      for (let i = 0; i < 6; i++) {
+        const zL = (1.5 + i * 3.0) * s;
+        pushLocalCyl(arr, [-18.5 * s, rY + 1.0 * s, zL], [18.5 * s, rY + 1.0 * s, zL], 1.3 * s, 1.3 * s, 6, cx, cy, cz, ang, log);
+      }
+    } else {
+      pushLocalBox(arr, 0, rY + 0.4 * s, 9.5 * s, 37 * s, 2.0 * s, 18 * s, cx, cy, cz, ang, log);
+    }
+    pushLocalBox(arr, 0, rY + 2.0 * s, 9.5 * s, 37 * s, 2.2 * s, 20 * s, cx, cy, cz, ang, earth);
+    pushLocalBox(arr, 0, rY + 4.0 * s, 9.0 * s, 38 * s, 1.8 * s, 22 * s, cx, cy, cz, ang, camo1);
+    pushLocalBox(arr, -9 * s, rY + 5.4 * s, 6 * s, 8 * s, 2.4 * s, 7 * s, cx, cy, cz, ang, camo2);
+    pushLocalBox(arr,  8 * s, rY + 5.4 * s, 11 * s, 9 * s, 2.4 * s, 7.5 * s, cx, cy, cz, ang, camo2);
+  }
+
+  function addDetailedVnAA37Bunker(arr, cx, cy, cz, s, ang, explode) {
+    const earth = [0.42, 0.31, 0.22], gunG = [0.20, 0.34, 0.22], steel = [0.16, 0.18, 0.20];
+    const bH = 2.8 * s, segs = s >= 0.85 ? 12 : 8;
+    pushLocalCyl(arr, [0, 0, 0], [0, bH, 0], 19.5 * s, 19.5 * s, segs + 4, cx, cy, cz, ang, earth);
+    for (let i = 0; i < segs; i++) {
+      if (i === 2) continue;
+      const a = (i / segs) * Math.PI * 2;
+      pushLocalBox(arr, Math.cos(a) * 17.2 * s, bH, Math.sin(a) * 17.2 * s, 5.2 * s, 5.0 * s, 7.8 * s, cx, cy, cz, ang + a, earth);
+    }
+    const gy = bH + 0.3 * s + explode;
+    pushLocalBox(arr, 0, gy, 0, 22 * s, 1.8 * s, 2.6 * s, cx, cy, cz, ang + 0.78, gunG);
+    pushLocalBox(arr, 0, gy, 0, 22 * s, 1.8 * s, 2.6 * s, cx, cy, cz, ang - 0.78, gunG);
+    pushLocalCyl(arr, [0, gy + 1.4 * s, 0], [0, gy + 5.6 * s, 0], 4.2 * s, 3.4 * s, 8, cx, cy, cz, ang, gunG);
+    pushLocalBox(arr, 0, gy + 4.4 * s, -3.2 * s, 9.2 * s, 6.2 * s, 1.1 * s, cx, cy, cz, ang, gunG);
+    const el = 0.85;
+    const b0 = [0, gy + 6.4 * s, 2.8 * s];
+    const b1 = [0, gy + 6.4 * s + Math.sin(el) * 20.5 * s, 2.8 * s - Math.cos(el) * 20.5 * s];
+    pushLocalCyl(arr, b0, b1, 1.2 * s, 0.85 * s, 8, cx, cy, cz, ang, steel);
+    pushLocalCyl(arr, b1, [0, b1[1] + Math.sin(el) * 2.2 * s, b1[2] - Math.cos(el) * 2.2 * s], 0.85 * s, 1.4 * s, 8, cx, cy, cz, ang, steel);
+  }
+
+  function addDetailedFrenchPit(arr, cx, cy, cz, s, ang, explode) {
+    const baseC = [0.68, 0.58, 0.42], bag1 = [0.78, 0.70, 0.52], bag2 = [0.72, 0.64, 0.46];
+    const bH = 2.6 * s, tiers = s >= 0.85 ? 3 : 2, perTier = s >= 0.85 ? 14 : 9;
+    pushLocalCyl(arr, [0, 0, 0], [0, bH, 0], 20.5 * s, 20.5 * s, 14, cx, cy, cz, ang, baseC);
+    for (let t = 0; t < tiers; t++) {
+      const yT = bH + t * 2.3 * s, rT = (17.8 - t * 0.45) * s;
+      for (let i = 0; i < perTier; i++) {
+        if (i === 2) continue;
+        const a = ((i + (t % 2) * 0.5) / perTier) * Math.PI * 2;
+        pushLocalBox(arr, Math.cos(a) * rT, yT, Math.sin(a) * rT, 3.6 * s, 2.2 * s, 6.8 * s, cx, cy, cz, ang - a, (i + t) % 2 === 0 ? bag1 : bag2);
+      }
+    }
+    addDetailedHowitzer105(arr, cx, cy, cz, s, ang, bH + explode);
+  }
+
+  function addVnArtilleryBunker(arr, xMm, yMm, txMm, tyMm, isAA) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale) - 1.5;
+    // Barrel points along local -Z -> world (+sin(ang), -cos(ang)), so ang = atan2(dx, -dz) aims directly into target!
+    const ang = Math.atan2(txMm - xMm, -(tyMm - yMm));
+    if (isAA) addDetailedVnAA37Bunker(arr, cx, cy, cz, 0.62, ang, 0);
+    else addDetailedVn105Bunker(arr, cx, cy, cz, 0.62, ang, 0);
+  }
+
+  function addFrenchArtilleryPit(arr, xMm, yMm, ang) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale);
+    addDetailedFrenchPit(arr, cx, cy, cz, 0.62, ang, 0);
+  }
+
+  function addDetailedBaileyBridge(arr, cx, cy, cz, s, ang, explode) {
+    const spanL = 44 * s, deckW = 14.5 * s, deckY = 4.6 * s, trussH = 7.8 * s;
+    const steelD = [0.28, 0.31, 0.35], steelL = [0.42, 0.45, 0.50];
+    const wood1 = [0.54, 0.37, 0.22], wood2 = [0.48, 0.32, 0.19], conc = [0.58, 0.57, 0.54];
+    for (const side of [-1, 1]) {
+      const ax = side * (spanL / 2 + 3.5 * s);
+      pushLocalBox(arr, ax, 0, 0, 7.5 * s, deckY, deckW + 4 * s, cx, cy, cz, ang, conc);
+      pushLocalBox(arr, ax + side * 4.5 * s, 0, 0, 3.2 * s, deckY * 0.65, deckW + 2 * s, cx, cy, cz, ang, [0.48, 0.42, 0.34]);
+    }
+    const dy = deckY + explode * 0.45;
+    for (let i = 0; i < 12; i++) {
+      const px = -spanL / 2 + ((i + 0.5) / 12) * spanL;
+      pushLocalBox(arr, px, dy, 0, (spanL / 12) * 0.88, 1.1 * s, deckW, cx, cy, cz, ang, i % 2 === 0 ? wood1 : wood2);
+    }
+    pushLocalBox(arr, 0, dy + 1.1 * s, -deckW * 0.22, spanL, 0.45 * s, 2.5 * s, cx, cy, cz, ang, [0.44, 0.30, 0.18]);
+    pushLocalBox(arr, 0, dy + 1.1 * s,  deckW * 0.22, spanL, 0.45 * s, 2.5 * s, cx, cy, cz, ang, [0.44, 0.30, 0.18]);
+    const bays = 6, bayL = spanL / bays, th = Math.max(0.85, 1.2 * s);
+    for (const side of [-1, 1]) {
+      const tz = side * (deckW / 2 + 0.8 * s + explode * 0.8);
+      const ty = deckY + explode * 0.6;
+      pushLocalBox(arr, 0, ty, tz, spanL + 1.2 * s, th, th, cx, cy, cz, ang, steelL);
+      pushLocalBox(arr, 0, ty + trussH, tz, spanL + 1.2 * s, th, th, cx, cy, cz, ang, steelL);
+      for (let b = 0; b <= bays; b++) {
+        const bx = -spanL / 2 + b * bayL;
+        pushLocalBox(arr, bx, ty, tz, th, trussH + th, th, cx, cy, cz, ang, steelD);
+        if (b < bays) {
+          pushLocalCyl(arr, [bx, ty + th * 0.5, tz], [bx + bayL, ty + trussH + th * 0.5, tz], th * 0.42, th * 0.42, 6, cx, cy, cz, ang, steelL);
+          pushLocalCyl(arr, [bx, ty + trussH + th * 0.5, tz], [bx + bayL, ty + th * 0.5, tz], th * 0.42, th * 0.42, 6, cx, cy, cz, ang, steelL);
+        }
+      }
+    }
+  }
+
+  // 40-Degree Tilted 3.5" ILI9488 TFT Screen Enclosure (108 x 62 x 52 mm, mounted on South wooden edge!)
+  function addTftEnclosure35(arr, cx, cy, cz, explode) {
+    const TILT = 40 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT);
+    const pivY = cy + 32, pivZ = cz + 2;
+    const onPlane = (lx, ly, lz) => [cx + lx, pivY + ly * ST + lz * CT, pivZ - ly * CT + lz * ST];
+    const pushTBox = (lx, ly, lz, sx, sy, sz, col) => {
+      const x0 = lx - sx / 2, x1 = lx + sx / 2, y0 = ly - sy / 2, y1 = ly + sy / 2, z0 = lz, z1 = lz + sz;
+      const p = [
+        onPlane(x0, y0, z0), onPlane(x1, y0, z0), onPlane(x1, y1, z0), onPlane(x0, y1, z0),
+        onPlane(x0, y0, z1), onPlane(x1, y0, z1), onPlane(x1, y1, z1), onPlane(x0, y1, z1)
+      ];
+      pushQuadAuto(arr, p[4], p[5], p[6], p[7], col); pushQuadAuto(arr, p[1], p[0], p[3], p[2], col);
+      pushQuadAuto(arr, p[3], p[7], p[6], p[2], col); pushQuadAuto(arr, p[0], p[1], p[5], p[4], col);
+      pushQuadAuto(arr, p[0], p[4], p[7], p[3], col); pushQuadAuto(arr, p[5], p[1], p[2], p[6], col);
+    };
+    const pushWedge = (x0, x1, zF, zB, hF, hB, col) => {
+      const L = [[cx + x0, cy, cz + zF], [cx + x0, cy, cz + zB], [cx + x0, cy + hB, cz + zB], [cx + x0, cy + hF, cz + zF]];
+      const R = [[cx + x1, cy, cz + zF], [cx + x1, cy, cz + zB], [cx + x1, cy + hB, cz + zB], [cx + x1, cy + hF, cz + zF]];
+      pushQuadAuto(arr, L[0], L[3], L[2], L[1], col); pushQuadAuto(arr, R[0], R[1], R[2], R[3], col);
+      pushQuadAuto(arr, L[3], R[3], R[2], L[2], col); pushQuadAuto(arr, L[0], L[1], R[1], R[0], col);
+      pushQuadAuto(arr, L[0], R[0], R[3], L[3], col); pushQuadAuto(arr, R[1], L[1], L[2], R[2], col);
+    };
+
+    const boxC = [0.20, 0.22, 0.26], bezC = [0.14, 0.16, 0.19], flgC = [0.26, 0.29, 0.34];
+    const W = 108, wT = 4.2, zF = 29, zB = -24, hF = 11.5, hB = 56.0;
+    // Main hollow 40-deg enclosure + 2 mounting flanges
+    pushRotBox(arr, cx, cy, cz + (zF + zB) / 2, W, 3.0, zF - zB, 0, boxC);
+    pushWedge(-W / 2, -W / 2 + wT, zF, zB, hF, hB, boxC);
+    pushWedge( W / 2 - wT, W / 2, zF, zB, hF, hB, boxC);
+    pushRotBox(arr, cx, cy + 3.0, cz + zF - wT / 2, W - 2 * wT, hF - 3.0, wT, 0, boxC);
+    pushRotBox(arr, cx, cy + 3.0, cz + zB + wT / 2, W - 2 * wT, hB - 3.0, wT, 0, boxC);
+    for (const s of [-1, 1]) pushRotBox(arr, cx + s * (W / 2 + 6.5), cy, cz, 13, 4.0, 26, 0, flgC);
+
+    // Red 3.5" PCB + LCD Glass + Simulated 480x320 UI & QR Code!
+    const ep = explode * 0.65;
+    pushTBox(0, 0, -1.6 + ep, 98.0, 56.3, 1.6, [0.78, 0.16, 0.14]);
+    pushTBox(-2.2, 0, 0 + ep, 83.0, 53.5, 2.5, [0.09, 0.11, 0.15]);
+    pushTBox(-2.2, 0, 2.5 + ep, 73.4, 49.0, 0.45, [0.08, 0.15, 0.28]); // Dark UI bg
+    pushTBox(-15.5, 19.0, 3.05 + ep, 44.0, 7.2, 0.45, [0.78, 0.14, 0.14]); // Red title bar
+    pushTBox(-15.5, -17.5, 3.05 + ep, 44.0, 9.0, 0.45, [0.92, 0.68, 0.14]); // 4 Touch buttons strip
+    pushTBox(21.5, 1.0, 3.05 + ep, 22.0, 22.0, 0.45, [0.96, 0.96, 0.97]); // Crisp white QR square!
+    pushTBox(21.5, 1.0, 3.55 + ep, 16.0, 16.0, 0.35, [0.12, 0.14, 0.18]); // QR pattern contrast
+
+    // Front Bezel hiding red PCB & 14-pin header
+    const bz = 2.6 + explode * 1.45, th = 3.2;
+    pushTBox(0,  29.5, bz, 108, 9.0, th, bezC);
+    pushTBox(0, -29.5, bz, 108, 9.0, th, bezC);
+    pushTBox(-46.8, 0, bz, 14.4, 50.0, th, bezC);
+    pushTBox( 44.6, 0, bz, 18.8, 50.0, th, bezC);
+    pushTBox(0, -29.5, bz + th, 60, 1.4, 0.4, [0.88, 0.72, 0.22]);
+  }
+
+  // Flush-Mounted Round 4Ω 5W Speaker embedded into mountain slope, angled toward Muong Thanh valley & viewer!
+  function addMountainSpeaker52(arr, xMm, yMm, yawAng) {
+    const cx = xMm - 300, cz = yMm - 500;
+    const cy = getDisplayY(xMm, yMm, state.zScale) - 4.0;
+    // Tilted 38 deg downward-forward so sound projects directly across the valley toward viewers!
+    const tilt = 38 * Math.PI / 180;
+    const cY = Math.cos(yawAng), sY = Math.sin(yawAng), cT = Math.cos(tilt), sT = Math.sin(tilt);
+    const toSpk = (lx, ly, lz) => {
+      // First tilt around X (local +Z points outward from speaker face)
+      const y1 = ly * cT + lz * sT;
+      const z1 = -ly * sT + lz * cT;
+      // Then yaw around Y
+      return [cx + lx * cY - z1 * sY, cy + y1, cz + lx * sY + z1 * cY];
+    };
+    const pushSpkCyl = (z0, z1, r0, r1, segs, col) => {
+      const ring0 = [], ring1 = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        ring0.push(toSpk(Math.cos(a) * r0, Math.sin(a) * r0, z0));
+        ring1.push(toSpk(Math.cos(a) * r1, Math.sin(a) * r1, z1));
+      }
+      const c0 = toSpk(0, 0, z0), c1 = toSpk(0, 0, z1);
+      for (let i = 0; i < segs; i++) {
+        const ni = (i + 1) % segs;
+        pushQuadAuto(arr, ring0[i], ring1[i], ring1[ni], ring0[ni], col);
+        pushTriAuto(arr, c0, ring0[ni], ring0[i], col);
+        pushTriAuto(arr, c1, ring1[i], ring1[ni], col);
+      }
+    };
+    const pushSpkBar = (lx, ly, lz, sx, sy, sz, col) => {
+      const x0 = lx - sx / 2, x1 = lx + sx / 2, y0 = ly - sy / 2, y1 = ly + sy / 2, z0 = lz, z1 = lz + sz;
+      const p = [
+        toSpk(x0, y0, z0), toSpk(x1, y0, z0), toSpk(x1, y1, z0), toSpk(x0, y1, z0),
+        toSpk(x0, y0, z1), toSpk(x1, y0, z1), toSpk(x1, y1, z1), toSpk(x0, y1, z1)
+      ];
+      pushQuadAuto(arr, p[4], p[5], p[6], p[7], col); pushQuadAuto(arr, p[1], p[0], p[3], p[2], col);
+      pushQuadAuto(arr, p[3], p[7], p[6], p[2], col); pushQuadAuto(arr, p[0], p[1], p[5], p[4], col);
+      pushQuadAuto(arr, p[0], p[4], p[7], p[3], col); pushQuadAuto(arr, p[5], p[1], p[2], p[6], col);
+    };
+
+    // Camouflaged forest-green 3D-printed grille bezel (Ø 58 mm) blending into mountain slope!
+    const camoBezel = [0.20, 0.36, 0.18], coneDark = [0.09, 0.11, 0.10], barCamo = [0.26, 0.44, 0.22];
+    pushSpkCyl(-18, 2.8, 25.0, 29.0, 20, camoBezel); // Recessed speaker housing cup + outer bezel
+    pushSpkCyl(1.8, 3.1, 23.0, 23.0, 18, coneDark);  // Dark acoustic cone inside
+    pushSpkCyl(2.8, 4.4, 9.5, 6.5, 12, [0.14, 0.16, 0.15]); // Dust dome
+    for (let k = -2; k <= 2; k++) {
+      const yb = k * 8.5, hw = Math.sqrt(Math.max(10, 25 * 25 - yb * yb));
+      pushSpkBar(0, yb, 3.1, hw * 2, 2.2, 1.4, barCamo);
+    }
+  }
+
+  // Silver bunker cluster locations (matching the museum photo!)
+  const SILVER_BUNKERS = [
+    // Muong Thanh HQ core (multiple clustered silver bunkers inside barbed wire!)
+    [278, 478, 1.15, 0.15, true], [268, 466, 0.85, 0.2, false], [290, 488, 0.85, -0.1, false],
+    // Perimeter ring bunkers around Muong Thanh (Huguette, Claudine, etc.)
+    [212, 345, 0.8, 0.3, false], [218, 412, 0.8, 0.1, false], [202, 452, 0.8, -0.2, false],
+    [225, 522, 0.8, 0.4, false], [255, 565, 0.8, -0.3, false], [312, 545, 0.8, 0.2, false],
+    [325, 425, 0.75, 0.0, false],
+    // Hong Cum (Isabelle) bunkers inside barbed wire!
+    [295, 868, 1.0, 0.1, true], [272, 855, 0.78, -0.2, false], [318, 882, 0.78, 0.3, false]
+  ];
+
+  const TREES = [
+    [228, 255, 1.1], [358, 285, 0.95], [278, 425, 1.2], [298, 518, 1.1],
+    [395, 622, 1.15], [318, 690, 1.1], [205, 625, 1.0], [365, 765, 1.05], [428, 925, 0.95]
+  ];
+
+  // 4 Physical Illuminated Push-Buttons (Ø16 mm) mounted symmetrically left & right of 3.5" Screen!
+  const PHYS_BUTTONS = [
+    { id: 'btn_all', phase: 'all', wx: -138, label: '1. TỔNG', col: [0.95, 0.96, 0.98], hex: '#f8fafc' },
+    { id: 'btn_p1',  phase: '1',   wx: -96,  label: '2. ĐỢT 1', col: [0.90, 0.20, 0.20], hex: '#ef4444' },
+    { id: 'btn_p2',  phase: '2',   wx:  96,  label: '3. ĐỢT 2', col: [0.22, 0.50, 0.96], hex: '#3b82f6' },
+    { id: 'btn_p3',  phase: '3',   wx:  138, label: '4. ĐỢT 3', col: [0.96, 0.72, 0.12], hex: '#f59e0b' }
+  ];
+
+  function addFourButtonPanels(arr, cy, cz) {
+    const podC = [0.18, 0.20, 0.24], woodC = [0.25, 0.16, 0.10], ringC = [0.80, 0.82, 0.85];
+    for (const side of [-1, 1]) {
+      const px = side * 117;
+      pushRotBox(arr, px, -62, cz, 94, 46, 52, 0, woodC);
+      pushRotBox(arr, px, -16, cz, 90, 12, 46, 0, podC);
+    }
+    for (const b of PHYS_BUTTONS) {
+      const active = state.phase === b.phase;
+      pushLocalCyl(arr, [0, -4, 0], [0, 1.5, 0], 10.5, 9.8, 16, b.wx, 0, cz, 0, ringC);
+      pushLocalCyl(arr, [0, 1.5, 0], [0, active ? 3.2 : 5.2, 0], 8.0, 7.6, 16, b.wx, 0, cz, 0, b.col);
+    }
+  }
+
+  function rebuildPropsGeometry() {
+    const arr = [];
+    const phaseNum = state.phase === 'all' ? 3 : parseInt(state.phase, 10);
+
+    if (state.showBanner) addHeaderBannerStand(arr);
+
+    // 00. 40-Degree 3.5" ILI9488 Touch Screen + 4 Physical Push-Buttons + 2 Mountain Speakers!
+    if (state.showScreen35) {
+      // Wooden riser block under screen console so screen aligns level with diorama surface (Y = 15 mm)
+      pushRotBox(arr, 0, -62, 536, 128, 26, 56, 0, [0.25, 0.16, 0.10]);
+      addTftEnclosure35(arr, 0, -36, 536, 0);
+      addFourButtonPanels(arr, -36, 536);
+      addMountainSpeaker52(arr, 112, 82, -0.45); // Left Mountain Speaker (NW slope -> angled SE into valley!)
+      addMountainSpeaker52(arr, 535, 915, 2.45); // Right Mountain Speaker (SE corner slope -> angled NW into valley!)
+    }
+
+    // 0. 3D-Printable Runways & C-47 Dakota Airplanes at Muong Thanh & Hong Cum!
+    if (state.showAirfield3D) {
+      const yMT = addRunway3D(arr, 252, 365, 95, 32, 3.5, -0.22);
+      addC47OnRunway(arr, 252, 365, yMT, 1.0, -0.22);
+
+      const yHC = addRunway3D(arr, 325, 808, 65, 24, 3.0, -0.18);
+      addC47OnRunway(arr, 325, 808, yHC, 0.72, -0.18);
+    }
+
+    // 0B. Vietnamese Mountain Artillery Bunkers (9) & French Valley Artillery Pits (2)
+    if (state.showArtilleryBunkers) {
+      for (const a of VN_ARTILLERY_LIST) {
+        addVnArtilleryBunker(arr, a.x, a.y, a.tx, a.ty, a.aa);
+      }
+      addFrenchArtilleryPit(arr, 232, 468, 0.4);
+      addFrenchArtilleryPit(arr, 268, 832, 0.15);
+    }
+
+    // 0C. Historical City-Level Showcase Details (Muong Thanh Bailey Bridge, A1 960kg Blast Crater, Airfield-Severing Trenches)
+    if (state.showHistoryExtra) {
+      // 1) Muong Thanh Bailey Steel Truss Bridge at (312, 478)
+      const bY = getDisplayY(312, 478, state.zScale) - 0.8;
+      addDetailedBaileyBridge(arr, 312 - 300, bY, 478 - 500, 0.58, 0.04, 0);
+
+      // 2) Hill A1 960kg Explosive Blast Crater Rim at (405, 525)
+      const crY = getDisplayY(405, 525, state.zScale);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        pushRotBox(arr, 405 - 300 + Math.cos(a) * 6.5, crY - 0.5, 525 - 500 + Math.sin(a) * 6.5, 3.2, 2.8, 3.6, a, [0.22, 0.16, 0.12]);
+      }
+
+      // 3) 3D Raised Trench Lines cutting across Muong Thanh Airfield (Phase 2/3)
+      const trenchSegments = [
+        [[205, 348], [238, 353], [272, 358], [302, 364]], // Cutting across northern half of runway
+        [[202, 386], [232, 392], [268, 398], [298, 404]]  // Second parallel severing trench
+      ];
+      for (const poly of trenchSegments) {
+        for (let i = 0; i < poly.length - 1; i++) {
+          const [x1, y1] = poly[i], [x2, y2] = poly[i + 1];
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          const len = Math.hypot(x2 - x1, y2 - y1) + 1.0;
+          const ang = Math.atan2(x2 - x1, y2 - y1);
+          const wy = getDisplayY(mx, my, state.zScale) + 3.4;
+          pushRotBox(arr, mx - 300, wy, my - 500, 3.6, 2.6, len, ang, [0.46, 0.28, 0.16]);
+        }
+      }
+    }
+
+    // 1. Silver Corrugated Bunkers + Barbed Wire Rings (Museum standard!)
+    if (state.showBunkersWire) {
+      for (const b of SILVER_BUNKERS) {
+        addSilverBunker(arr, b[0], b[1], b[2], b[3], b[4], state.phase === '3');
+      }
+      addBarbedWireRing(arr, 278, 478, 28, 26, 28); // Muong Thanh HQ barbed wire
+      addBarbedWireRing(arr, 295, 868, 22, 20, 22); // Hong Cum barbed wire
+    }
+
+    // Trees at villages
+    for (const tr of TREES) addTree(arr, tr[0], tr[1], tr[2]);
+
+    // 1B. 3D Upright Nameplate Signposts (3D-printed stake + standing nameplate frame at each hill & village!)
+    if (state.showLabels) {
+      for (const lm of LANDMARKS) {
+        if (lm.type === 'airfield') continue;
+        if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
+        const cx = lm.x - 300, cz = lm.y - 500;
+        const cy = getDisplayY(lm.x, lm.y, state.zScale);
+        const isArt = lm.type === 'vn_artillery';
+        const stemH = lm.type === 'hq' ? 20 : isArt ? 14 : 9;
+        const boardW = lm.code.length <= 3 ? 11 : 22;
+        const boardH = 7.2;
+        // Upright stake pin
+        pushRotBox(arr, cx, cy, cz, 1.8, stemH, 1.4, 0, isArt ? [0.06, 0.45, 0.32] : [0.22, 0.25, 0.30]);
+        // Standing nameplate plaque backing (dark border + white/green front face)
+        pushRotBox(arr, cx, cy + stemH, cz, boardW, boardH, 1.6, 0, isArt ? [0.08, 0.50, 0.36] : [0.22, 0.26, 0.32]);
+        pushRotBox(arr, cx, cy + stemH + 0.6, cz + 0.3, boardW - 1.4, boardH - 1.2, 1.2, 0, isArt ? [0.04, 0.38, 0.28] : [0.96, 0.96, 0.97]);
+      }
+    }
+
+    // 2. Optional STEM Hardware (Tanks, Artillery, Soldiers)
+    if (state.showStemProps) {
+      addTank(arr, 258, 448, -0.4);
+      addTank(arr, 378, 535, 0.6);
+      addTank(arr, 278, 845, 0.2);
+      addArtillery(arr, 485, 165, 2.35);
+      addArtillery(arr, 140, 145, -2.35);
+      addArtillery(arr, 525, 430, 1.55);
+      addArtillery(arr, 85, 460, -1.55);
+      const squad = [
+        [455, 232, 0.7], [435, 265, -0.4], [252, 152, 2.8], [282, 162, 2.4],
+        [432, 362, 1.4], [408, 452, 1.5], [392, 515, 1.1], [312, 478, 1.57],
+        [242, 472, -1.2], [272, 855, -1.1], [322, 865, 1.3]
+      ];
+      for (const s of squad) addSoldier(arr, s[0], s[1], s[2]);
+    }
+
+    lastPropsVerts = new Float32Array(arr);
+    propsVertexCount = arr.length / 10;
+    propsBuildId++;
+    if (!gl || glContextLost) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, propsBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, lastPropsVerts, gl.DYNAMIC_DRAW);
+  }
+
+  let propsVertexCountCached = 0;
+  let propsBuildId = 1;
+  let lastPropsVerts = new Float32Array(0);
+  let softCacheCanvas = null;
+  let softCacheKey = '';
+
+  function rebuildCadStudioGeometry() {
+    const arr = [];
+    // Flat print-bed slab (140 x 140 mm subtle studio plinth)
+    pushRotBox(arr, 0, -1.5, 0, 140, 1.5, 140, 0, state.isLight ? [0.84, 0.87, 0.90] : [0.16, 0.19, 0.24]);
+    if (state.appTab === 'airfield_cad') {
+      const rwL = state.cadSub === 'hc' ? 65 : state.cadSub === 'large' ? 130 : 95;
+      const rwW = state.cadSub === 'hc' ? 24 : state.cadSub === 'large' ? 44 : 32;
+      const rwH = state.cadSub === 'hc' ? 3.0 : state.cadSub === 'large' ? 4.0 : 3.5;
+      const ps  = state.cadSub === 'hc' ? 0.72 : state.cadSub === 'large' ? 1.32 : 1.0;
+      const baseCol = [0.18, 0.20, 0.23], edgeCol = [0.35, 0.30, 0.24], whiteCol = [0.96, 0.97, 0.98], pspCol = [0.24, 0.26, 0.30];
+      pushLocalBox(arr, 0, 0, 0, rwW + 4, rwH * 0.55, rwL + 4, 0, 0, 0, 0, edgeCol);
+      pushLocalBox(arr, 0, rwH * 0.55, 0, rwW, rwH * 0.45, rwL, 0, 0, 0, 0, baseCol);
+      const ribs = Math.floor(rwL / 6);
+      for (let i = -Math.floor(ribs / 2) + 1; i < Math.floor(ribs / 2); i++) {
+        pushLocalBox(arr, 0, rwH, i * 6, rwW - 2.4, 0.25, 1.0, 0, 0, 0, 0, pspCol);
+      }
+      const mh = 0.65;
+      pushLocalBox(arr, -(rwW / 2 - 1.6), rwH, 0, 1.1, mh, rwL - 4, 0, 0, 0, 0, whiteCol);
+      pushLocalBox(arr,  (rwW / 2 - 1.6), rwH, 0, 1.1, mh, rwL - 4, 0, 0, 0, 0, whiteCol);
+      for (const endS of [-1, 1]) for (let k = -2; k <= 2; k++) if (k !== 0)
+        pushLocalBox(arr, k * (rwW * 0.16), rwH, endS * (rwL / 2 - 5.5), rwW * 0.08, mh, 6.2, 0, 0, 0, 0, whiteCol);
+      const dashes = Math.floor((rwL - 22) / 11);
+      for (let i = 0; i < dashes; i++)
+        pushLocalBox(arr, 0, rwH, -((dashes - 1) * 11) / 2 + i * 11, 1.3, mh, 5.8, 0, 0, 0, 0, whiteCol);
+      addC47OnRunway(arr, 300, 500, rwH + state.cadExplode, ps, 0);
+    } else if (state.appTab === 'artillery_cad') {
+      if (state.cadSub === 'vnaa37') addDetailedVnAA37Bunker(arr, 0, 0, 0, 1.0, 0, state.cadExplode);
+      else if (state.cadSub === 'fr105') addDetailedFrenchPit(arr, 0, 0, 0, 1.0, 0, state.cadExplode);
+      else addDetailedVn105Bunker(arr, 0, 0, 0, 1.0, 0, state.cadExplode);
+    } else if (state.appTab === 'crater_cad') {
+      const s = state.cadSub === 'saban' ? 0.72 : state.cadSub === 'display' ? 1.42 : 1.0;
+      const R = 24 * s, rHole = 2.6, segA = 36, segR = 14;
+      const crH = (rn, a) => {
+        const n = 0.7 * Math.sin(a * 5 + 0.4) + 0.5 * Math.cos(a * 9 - 1.1);
+        return Math.max(2.2, (13.5 * Math.exp(-Math.pow(rn / 0.78, 2.2)) - 9.2 * Math.exp(-Math.pow(rn / 0.28, 2.4)) + (2.6 + 0.85 * n) * Math.exp(-Math.pow((rn - 0.40) / 0.12, 2))) * s);
+      };
+      const rings = [];
+      for (let ir = 0; ir <= segR; ir++) {
+        const rad = rHole + (ir / segR) * (R - rHole), rn = rad / R, ring = [];
+        for (let ia = 0; ia < segA; ia++) { const a = (ia / segA) * Math.PI * 2; ring.push([Math.cos(a) * rad, crH(rn, a), Math.sin(a) * rad, rn]); }
+        rings.push(ring);
+      }
+      for (let ir = 0; ir < segR; ir++) for (let ia = 0; ia < segA; ia++) {
+        const na = (ia + 1) % segA, p00 = rings[ir][ia], p10 = rings[ir + 1][ia], p11 = rings[ir + 1][na], p01 = rings[ir][na];
+        const rn = (p00[3] + p10[3]) / 2;
+        const col = rn < 0.30 ? [0.22, 0.16, 0.13] : rn < 0.48 ? [0.46, 0.32, 0.22] : [0.30, 0.44, 0.22];
+        pushQuadAuto(arr, p00, p10, p11, p01, col);
+      }
+      for (let ia = 0; ia < segA; ia++) {
+        const na = (ia + 1) % segA, a0 = rings[segR][ia], a1 = rings[segR][na], i0 = rings[0][ia], i1 = rings[0][na];
+        pushQuadAuto(arr, a0, [a0[0], 0, a0[2]], [a1[0], 0, a1[2]], a1, [0.36, 0.27, 0.20]);
+        pushQuadAuto(arr, i1, [i1[0], 0, i1[2]], [i0[0], 0, i0[2]], i0, [0.15, 0.13, 0.13]);
+      }
+      // Collapsed bunker + 49m tunnel portal + Victory Flag
+      pushRotBox(arr, -10.5 * s, crH(0.55, 2.4) - 1.5 * s, -9.0 * s, 8.5 * s, 4.4 * s, 6.8 * s, 0.55, [0.58, 0.58, 0.56]);
+      pushRotBox(arr, 18.5 * s, 0, -3.6 * s, 5.5 * s, 6.2 * s, 1.5 * s, 0, [0.46, 0.30, 0.17]);
+      pushRotBox(arr, 18.5 * s, 0,  3.6 * s, 5.5 * s, 6.2 * s, 1.5 * s, 0, [0.46, 0.30, 0.17]);
+      pushRotBox(arr, 18.5 * s, 6.0 * s, 0,  6.2 * s, 1.6 * s, 9.0 * s, 0, [0.46, 0.30, 0.17]);
+      const fy = crH(0.50, 1.8) + state.cadExplode;
+      pushRotBox(arr, -3 * s, fy - 1.5, 11.5 * s, 1.3 * s, 16 * s, 1.3 * s, 0, [0.90, 0.90, 0.92]);
+      pushRotBox(arr, 1.8 * s, fy + 9.2 * s, 11.5 * s, 8.8 * s, 5.4 * s, 0.9 * s, 0, [0.90, 0.14, 0.14]);
+      if (state.cadExplode > 0) pushRotBox(arr, 0, -state.cadExplode * 0.7, 0, 4.8, 7.0, 4.8, 0, [0.98, 0.45, 0.12]);
+    } else if (state.appTab === 'bridge_cad') {
+      const s = state.cadSub === 'saban' ? 0.66 : state.cadSub === 'display' ? 1.50 : 1.0;
+      pushRotBox(arr, 0, 0, 0, 40 * s, 0.6, 36 * s, 0, [0.16, 0.48, 0.84]);
+      addDetailedBaileyBridge(arr, 0, 0, 0, s, 0, state.cadExplode);
+    } else if (state.appTab === 'bunker_cad') {
+      const isHQ = state.cadSub !== 'mini';
+      const s = state.cadSub === 'saban' ? 0.67 : 1.0;
+      const L = (isHQ ? 44 : 24) * s, R = (isHQ ? 11.5 : 8.0) * s, bH = 2.6 * s;
+      const bag1 = [0.76, 0.68, 0.50], bag2 = [0.70, 0.62, 0.44], sil1 = [0.84, 0.87, 0.90], sil2 = [0.64, 0.68, 0.72];
+      pushRotBox(arr, 0, 0, 0, R * 2.8, bH, L + 6 * s, 0, [0.46, 0.36, 0.25]);
+      const tiers = isHQ ? 3 : 2, rows = isHQ ? 7 : 4, bagL = (L - 2 * s) / rows;
+      for (const side of [-1, 1]) for (let t = 0; t < tiers; t++) for (let r = 0; r < rows; r++) {
+        pushRotBox(arr, side * (R + 2.4 * s - t * 0.4 * s), bH + t * 2.1 * s, -L / 2 + (r + 0.5) * bagL, 3.6 * s, 2.0 * s, bagL * 0.92, 0, (r + t) % 2 === 0 ? bag1 : bag2);
+      }
+      const ay = bH + state.cadExplode * 0.8, waves = isHQ ? 13 : 7, zSteps = waves * 3, aSegs = 16, rings = [];
+      for (let iz = 0; iz <= zSteps; iz++) {
+        const tz = iz / zSteps, z = -L / 2 + tz * L, rC = R + 0.75 * s * Math.sin(tz * waves * Math.PI * 2), ring = [];
+        for (let ia = 0; ia <= aSegs; ia++) { const a = (ia / aSegs) * Math.PI; ring.push([Math.cos(a) * rC, ay + Math.sin(a) * rC * 0.88, z]); }
+        rings.push(ring);
+      }
+      for (let iz = 0; iz < zSteps; iz++) for (let ia = 0; ia < aSegs; ia++) {
+        pushQuadAuto(arr, rings[iz][ia], rings[iz + 1][ia], rings[iz + 1][ia + 1], rings[iz][ia + 1], iz % 2 === 0 ? sil1 : sil2);
+      }
+      if (isHQ) {
+        const fy = bH + R * 0.92 + state.cadExplode * 1.5;
+        pushRotBox(arr, 0, fy - 1.0, 0, 1.4 * s, 18 * s, 1.4 * s, 0, [0.92, 0.92, 0.94]);
+        pushRotBox(arr, 5.4 * s, fy + 10.8 * s, 0, 10 * s, 6.2 * s, 1.0 * s, 0, [0.90, 0.14, 0.14]);
+        pushRotBox(arr, 5.4 * s, fy + 12.6 * s, 0, 2.8 * s, 2.5 * s, 1.3 * s, 0, [0.98, 0.84, 0.14]);
+      }
+    } else if (state.appTab === 'screen_cad') {
+      pushRotBox(arr, 0, -12, -32, 180, 12, 54, 0, [0.44, 0.29, 0.17]);
+      addTftEnclosure35(arr, 0, 0, 0, state.cadExplode);
+    }
+    lastCadVerts = new Float32Array(arr);
+    cadVertCount = arr.length / 10;
+    if (!gl || glContextLost || !cadBuf) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, cadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, lastCadVerts, gl.DYNAMIC_DRAW);
+  }
+
+  // =========================================================================
+  // 6. STATE & CAMERA
+  // =========================================================================
+  const state = {
+    appTab: 'diorama', // 'diorama' | 'airfield_cad' | 'artillery_cad'
+    cadSub: 'mt',
+    cadExplode: 0,
+    styleMode: 'museum', // 'museum' | 'stem'
+    viewMode: 'single',
+    phase: 'all',
+    zScale: 2.5,
+    showArrowsLed: true,
+    showAirfield3D: true,
+    showAirfieldSign: false,
+    showArtilleryBunkers: true,
+    showArtilleryFire: false,
+    showScreen35: false,
+    showHistoryExtra: false,
+    showBunkersWire: true,
+    showStemProps: false,
+    showBanner: false,
+    showLabels: true,
+    showGrid: false,
+    showDims: true,
+    autoRotate: false,
+    selectedId: 'muongthanh',
+    cam: { yaw: -0.42, pitch: 0.72, dist: 1120, tx: 0, ty: 24, tz: 0 },
+    targetCam: null,
+    isLight: false
+  };
+
+  const PRESETS = {
+    overview: { yaw: -0.42, pitch: 0.72, dist: 1120, tx: 0, ty: 24, tz: 0 },
+    top:      { yaw: 0.0,   pitch: 1.52, dist: 1280, tx: 0, ty: 20, tz: 0 },
+    north:    { yaw: -0.35, pitch: 0.64, dist: 580,  tx: 15, ty: 24, tz: -245 },
+    center:   { yaw: 0.55,  pitch: 0.62, dist: 450,  tx: 45, ty: 24, tz: -45 },
+    airfield:  { yaw: -0.62, pitch: 0.45, dist: 195,  tx: -48, ty: 22, tz: -135 },
+    artillery: { yaw: 0.62,  pitch: 0.50, dist: 380,  tx: 165, ty: 45, tz: -285 },
+    screen:    { yaw: 0.22,  pitch: 0.38, dist: 370,  tx: 0,   ty: -8,  tz: 530 },
+    speakers:  { yaw: -0.48, pitch: 0.56, dist: 380,  tx: 210, ty: 38,  tz: 390 },
+    south:     { yaw: -0.40, pitch: 0.64, dist: 500,  tx: 0, ty: 20, tz: 345 },
+    side:     { yaw: -1.57, pitch: 0.22, dist: 1080, tx: 0, ty: 45, tz: 0 }
+  };
+
+  const QUAD_VIEWS = [
+    { title: '1. Toàn cảnh 3/4 (Đèn LED 3 Đợt)', cam: { yaw: -0.42, pitch: 0.70, dist: 1180, tx: 0, ty: 24, tz: 0 } },
+    { title: '2. Mặt bằng 600 × 1000 mm (Chuẩn Bảo tàng)', cam: { yaw: 0.0, pitch: 1.52, dist: 1320, tx: 0, ty: 20, tz: 0 } },
+    { title: '3. Cận cảnh A1–D1 & Hầm Đờ Cát', cam: { yaw: 0.55, pitch: 0.60, dist: 440, tx: 45, ty: 24, tz: -45 } },
+    { title: '4. Dọc trục Bắc – Nam (Độc Lập → Hồng Cúm)', cam: { yaw: -2.92, pitch: 0.44, dist: 1050, tx: 0, ty: 28, tz: -10 } }
+  ];
+
+  function getCameraVP(cam, aspect) {
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const ex = cam.tx + cam.dist * cp * Math.sin(cam.yaw);
+    const ey = cam.ty + cam.dist * sp;
+    const ez = cam.tz + cam.dist * cp * Math.cos(cam.yaw);
+    const up = cam.pitch > 1.48 ? [0, 0, -1] : [0, 1, 0];
+    return mat4Mul(mat4Perspective(42 * Math.PI / 180, aspect, 10, 6000), mat4LookAt([ex, ey, ez], [cam.tx, cam.ty, cam.tz], up));
+  }
+
+  function updateTheme() { state.isLight = document.documentElement.classList.contains('light'); }
+  updateTheme();
+  window.addEventListener('themechange', updateTheme);
+
+  // =========================================================================
+  // 7. 2D TACTICAL SYMBOL RENDERERS (Swallow-tail LED Arrows + Airfield Plaques + Labels)
+  // =========================================================================
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+
+  function drawBadge(ctx, text, cx, cy, isLight) {
+    ctx.font = '600 11px monospace';
+    const tw = ctx.measureText(text).width, w = tw + 12, h = 18;
+    ctx.fillStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)';
+    roundRect(ctx, cx - w / 2, cy - h / 2, w, h, 4); ctx.fill();
+    ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx - tw / 2, cy + 0.5);
+  }
+
+  // Draws a bold curved Red Swallow-Tail Arrow with White Border + Glowing LED at Tip!
+  function drawTacticalLedArrow(ctx, vpMat, arrow, vx, vy, vw, vh, compact, timeSec) {
+    const steps = 8;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, mt = 1 - t;
+      const xm = mt * mt * arrow.p0[0] + 2 * mt * t * arrow.pc[0] + t * t * arrow.p1[0];
+      const ym = mt * mt * arrow.p0[1] + 2 * mt * t * arrow.pc[1] + t * t * arrow.p1[1];
+      const wy = getDisplayY(xm, ym, state.zScale) + 3.5;
+      const p = projectPoint(vpMat, xm - 300, wy, ym - 500, vx, vy, vw, vh);
+      if (!p) return;
+      pts.push(p);
+    }
+
+    const scale = compact ? 0.65 : 1.0;
+    const pEnd = pts[pts.length - 1];
+    const pPrev = pts[pts.length - 2];
+    const ang = Math.atan2(pEnd.y - pPrev.y, pEnd.x - pPrev.x);
+    const pStart = pts[0];
+    const pNext = pts[1];
+    const startAng = Math.atan2(pNext.y - pStart.y, pNext.x - pStart.x);
+
+    // Compute ribbon left/right edges for a thick tapered swallow-tail arrow
+    const leftPts = [], rightPts = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = i === 0 ? startAng : Math.atan2(pts[i + 1].y - pts[i - 1].y, pts[i + 1].x - pts[i - 1].x);
+      const nx = -Math.sin(a), ny = Math.cos(a);
+      const w = (4.8 + (i / pts.length) * 1.6) * scale;
+      leftPts.push({ x: pts[i].x + nx * w, y: pts[i].y + ny * w });
+      rightPts.push({ x: pts[i].x - nx * w, y: pts[i].y - ny * w });
+    }
+
+    const headW = 11.5 * scale, headBack = 12 * scale;
+    const hx = pEnd.x - Math.cos(ang) * headBack, hy = pEnd.y - Math.sin(ang) * headBack;
+    const hnx = -Math.sin(ang), hny = Math.cos(ang);
+    // Swallow-tail notch at start
+    const notchX = pStart.x + Math.cos(startAng) * 6.5 * scale;
+    const notchY = pStart.y + Math.sin(startAng) * 6.5 * scale;
+
+    ctx.beginPath();
+    ctx.moveTo(notchX, notchY);
+    for (const lp of leftPts) ctx.lineTo(lp.x, lp.y);
+    ctx.lineTo(hx + hnx * headW, hy + hny * headW);
+    ctx.lineTo(pEnd.x, pEnd.y);
+    ctx.lineTo(hx - hnx * headW, hy - hny * headW);
+    for (let i = rightPts.length - 1; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+    ctx.closePath();
+
+    // Phase-matched arrow fill & glowing LED colors!
+    const ledColors = {
+      1: { body: '#dc2626', core: '#fff5f5', mid: 'rgba(255, 59, 48, 0.92)', glow: 'rgba(255, 45, 35, 0.42)' },   // Phase 1: Red
+      2: { body: '#2563eb', core: '#eff6ff', mid: 'rgba(59, 130, 246, 0.95)', glow: 'rgba(56, 130, 255, 0.45)' }, // Phase 2: Blue
+      3: { body: '#eab308', core: '#fffbeb', mid: 'rgba(251, 191, 36, 0.95)', glow: 'rgba(245, 158, 11, 0.45)' }  // Phase 3: Yellow/Amber
+    };
+    const c = ledColors[arrow.phase];
+
+    // Thick crisp white outer border + phase-matched body fill!
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4.2 * scale;
+    ctx.stroke();
+    ctx.fillStyle = c.body;
+    ctx.fill();
+
+    // Glowing LED bulb at the arrowhead tip!
+    const pulse = 0.85 + 0.15 * Math.sin(timeSec * 3.8 + arrow.p1[0] * 0.05);
+    const ledX = pEnd.x - Math.cos(ang) * 4.5 * scale;
+    const ledY = pEnd.y - Math.sin(ang) * 4.5 * scale;
+
+    // Outer ambient glow cast onto diorama surface
+    const rGlow = 20 * scale * pulse;
+    const grad = ctx.createRadialGradient(ledX, ledY, 1, ledX, ledY, rGlow);
+    grad.addColorStop(0, c.mid);
+    grad.addColorStop(0.45, c.glow);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ledX, ledY, rGlow, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright white-hot LED diode core
+    ctx.fillStyle = c.core;
+    ctx.beginPath();
+    ctx.arc(ledX, ledY, 3.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draws the iconic White Rectangular Airfield Symbol with Black Border & Airplane Silhouette ✈
+  function drawAirfieldPlaque(ctx, vpMat, cxMm, cyMm, wMm, lMm, angRad, vx, vy, vw, vh) {
+    const wy = getDisplayY(cxMm, cyMm, state.zScale) + 2.2;
+    const hw = wMm / 2, hl = lMm / 2;
+    const c = Math.cos(angRad), s = Math.sin(angRad);
+    const corners = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(([lx, ly]) => {
+      const xm = cxMm + lx * c - ly * s;
+      const ym = cyMm + lx * s + ly * c;
+      return projectPoint(vpMat, xm - 300, wy, ym - 500, vx, vy, vw, vh);
+    });
+    if (corners.some(p => !p)) return;
+
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Project airplane silhouette inside the plaque
+    const center = projectPoint(vpMat, cxMm - 300, wy + 0.5, cyMm - 500, vx, vy, vw, vh);
+    const front = projectPoint(vpMat, cxMm - 300 - s * (hl * 0.65), wy + 0.5, cyMm - 500 + c * (hl * 0.65), vx, vy, vw, vh);
+    if (!center || !front) return;
+    const scrAng = Math.atan2(front.y - center.y, front.x - center.x);
+    const sz = Math.max(8, Math.hypot(front.x - center.x, front.y - center.y));
+
+    ctx.save();
+    ctx.translate(center.x, center.y);
+    ctx.rotate(scrAng - Math.PI / 2);
+    ctx.fillStyle = '#0f172a';
+    // Classic bold airplane icon
+    ctx.beginPath();
+    ctx.moveTo(0, sz * 0.85);                 // Nose
+    ctx.lineTo(sz * 0.16, sz * 0.25);
+    ctx.lineTo(sz * 0.82, -sz * 0.08);        // Right wing tip
+    ctx.lineTo(sz * 0.82, -sz * 0.25);
+    ctx.lineTo(sz * 0.14, -sz * 0.12);
+    ctx.lineTo(sz * 0.10, -sz * 0.58);
+    ctx.lineTo(sz * 0.36, -sz * 0.78);        // Right tail
+    ctx.lineTo(sz * 0.36, -sz * 0.88);
+    ctx.lineTo(0, -sz * 0.76);
+    ctx.lineTo(-sz * 0.36, -sz * 0.88);       // Left tail
+    ctx.lineTo(-sz * 0.36, -sz * 0.78);
+    ctx.lineTo(-sz * 0.10, -sz * 0.58);
+    ctx.lineTo(-sz * 0.14, -sz * 0.12);
+    ctx.lineTo(-sz * 0.82, -sz * 0.25);       // Left wing tip
+    ctx.lineTo(-sz * 0.82, -sz * 0.08);
+    ctx.lineTo(-sz * 0.16, sz * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 8. MAIN RENDER LOOP
+  // =========================================================================
+  let screenPins = [];
+
+  function drawSoftTriBatch(ctx, vpMat, flatVerts, vx, vy, vw, vh) {
+    if (!flatVerts || flatVerts.length < 30) return;
+    const tris = [];
+    for (let i = 0; i < flatVerts.length; i += 30) {
+      const p0 = projectPoint(vpMat, flatVerts[i], flatVerts[i + 1], flatVerts[i + 2], vx, vy, vw, vh);
+      const p1 = projectPoint(vpMat, flatVerts[i + 10], flatVerts[i + 11], flatVerts[i + 12], vx, vy, vw, vh);
+      const p2 = projectPoint(vpMat, flatVerts[i + 20], flatVerts[i + 21], flatVerts[i + 22], vx, vy, vw, vh);
+      if (!p0 || !p1 || !p2) continue;
+      if (Math.max(p0.x, p1.x, p2.x) < vx - 20 || Math.min(p0.x, p1.x, p2.x) > vx + vw + 20) continue;
+      if (Math.max(p0.y, p1.y, p2.y) < vy - 20 || Math.min(p0.y, p1.y, p2.y) > vy + vh + 20) continue;
+      const nx = flatVerts[i + 3], ny = flatVerts[i + 4], nz = flatVerts[i + 5];
+      const d1 = Math.max(0, nx * 0.52 + ny * 0.77 + nz * 0.36);
+      const shade = 0.42 + 0.14 * ny + d1 * 0.60;
+      const r = Math.min(255, Math.max(0, Math.round(flatVerts[i + 6] * 255 * shade)));
+      const g = Math.min(255, Math.max(0, Math.round(flatVerts[i + 7] * 255 * shade)));
+      const b = Math.min(255, Math.max(0, Math.round(flatVerts[i + 8] * 255 * shade)));
+      tris.push({
+        d: (p0.depth + p1.depth + p2.depth) * 0.333333,
+        x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+        fill: `rgb(${r},${g},${b})`
+      });
+    }
+    tris.sort((a, b) => b.d - a.d);
+    ctx.lineWidth = 0.8;
+    ctx.lineJoin = 'round';
+    for (let k = 0; k < tris.length; k++) {
+      const t = tris[k];
+      ctx.beginPath();
+      ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2);
+      ctx.closePath();
+      ctx.fillStyle = t.fill;
+      ctx.strokeStyle = t.fill;
+      ctx.stroke();
+      ctx.fill();
+    }
+  }
+
+  function drawSoftTerrainRibbon(ctx, vpMat, pts, halfWidthMm, strokeHex, vx, vy, vw, vh) {
+    const sampled = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 24));
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        sampled.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+      }
+    }
+    sampled.push(pts[pts.length - 1]);
+    ctx.strokeStyle = strokeHex;
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < sampled.length - 1; i++) {
+      const [ax, ay] = sampled[i], [bx, by] = sampled[i + 1];
+      const pA = projectPoint(vpMat, ax - 300, getDisplayY(ax, ay, state.zScale) + 0.3, ay - 500, vx, vy, vw, vh);
+      const pB = projectPoint(vpMat, bx - 300, getDisplayY(bx, by, state.zScale) + 0.3, by - 500, vx, vy, vw, vh);
+      const pW = projectPoint(vpMat, ax - 300 + halfWidthMm, getDisplayY(ax, ay, state.zScale) + 0.3, ay - 500, vx, vy, vw, vh);
+      if (!pA || !pB) continue;
+      const pxW = pW ? Math.max(1.8, Math.hypot(pW.x - pA.x, pW.y - pA.y) * 2) : 3.5;
+      ctx.lineWidth = pxW;
+      ctx.lineCap = (i === 0 || i === sampled.length - 2) ? 'butt' : 'round';
+      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+    }
+  }
+
+  function renderSoftwareViewportToCtx(ctx, vpMat, vx, vy, vw, vh, highQuality) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(vx, vy, vw, vh); ctx.clip();
+    ctx.fillStyle = state.isLight ? '#eaf0f5' : '#141923';
+    ctx.fillRect(vx, vy, vw, vh);
+
+    const quads = [];
+    const pushSoftQuad = (w0, w1, w2, w3, col0, col2) => {
+      const p0 = projectPoint(vpMat, w0[0], w0[1], w0[2], vx, vy, vw, vh);
+      const p1 = projectPoint(vpMat, w1[0], w1[1], w1[2], vx, vy, vw, vh);
+      const p2 = projectPoint(vpMat, w2[0], w2[1], w2[2], vx, vy, vw, vh);
+      const p3 = projectPoint(vpMat, w3[0], w3[1], w3[2], vx, vy, vw, vh);
+      if (!p0 || !p1 || !p2 || !p3) return;
+      quads.push({
+        d: (p0.depth + p1.depth + p2.depth + p3.depth) * 0.25,
+        p0, p1, p2, p3,
+        c0: `rgb(${col0[0]},${col0[1]},${col0[2]})`,
+        c2: col2 ? `rgb(${col2[0]},${col2[1]},${col2[2]})` : null
+      });
+    };
+    const shadeRgb = (col, shade) => [
+      Math.min(255, Math.max(0, Math.round(col[0] * 255 * shade))),
+      Math.min(255, Math.max(0, Math.round(col[1] * 255 * shade))),
+      Math.min(255, Math.max(0, Math.round(col[2] * 255 * shade)))
+    ];
+
+    const pw = 308, pl = 508, ph = -62;
+    const woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14], soilCol = [0.36, 0.27, 0.21];
+    const wSeg = 16;
+    for (let i = 0; i < wSeg; i++) {
+      const t0 = i / wSeg, t1 = (i + 1) / wSeg;
+      const wx0 = -pw + t0 * pw * 2, wx1 = -pw + t1 * pw * 2;
+      const wz0 = -pl + t0 * pl * 2, wz1 = -pl + t1 * pl * 2;
+      pushSoftQuad([wx0, 0, -pl], [wx1, 0, -pl], [wx1, ph, -pl], [wx0, ph, -pl], shadeRgb(woodDark, 0.85), null);
+      pushSoftQuad([wx1, 0, pl], [wx0, 0, pl], [wx0, ph, pl], [wx1, ph, pl], shadeRgb(woodDark, 0.95), null);
+      pushSoftQuad([-pw, 0, wz1], [-pw, 0, wz0], [-pw, ph, wz0], [-pw, ph, wz1], shadeRgb(woodDark, 0.78), null);
+      pushSoftQuad([pw, 0, wz0], [pw, 0, wz1], [pw, ph, wz1], [pw, ph, wz0], shadeRgb(woodDark, 1.0), null);
+      pushSoftQuad([wx0, 0, -pl], [wx1, 0, -pl], [wx1, 0, -500], [wx0, 0, -500], shadeRgb(woodTop, 0.92), null);
+      pushSoftQuad([wx0, 0, 500], [wx1, 0, 500], [wx1, 0, pl], [wx0, 0, pl], shadeRgb(woodTop, 0.92), null);
+      pushSoftQuad([-pw, 0, wz0], [-300, 0, wz0], [-300, 0, wz1], [-pw, 0, wz1], shadeRgb(woodTop, 0.92), null);
+      pushSoftQuad([300, 0, wz0], [pw, 0, wz0], [pw, 0, wz1], [300, 0, wz1], shadeRgb(woodTop, 0.92), null);
+    }
+
+    const sx = highQuality ? 52 : 36, sy = highQuality ? 86 : 60;
+    for (let ix = 0; ix < sx; ix++) {
+      const x0 = (ix / sx) * BOARD_W, x1 = ((ix + 1) / sx) * BOARD_W;
+      const hN0 = BASE_FLOOR_MM + getRawElevationMm(x0, 0) * state.zScale;
+      const hN1 = BASE_FLOOR_MM + getRawElevationMm(x1, 0) * state.zScale;
+      pushSoftQuad([x0 - 300, hN0, -500], [x1 - 300, hN1, -500], [x1 - 300, 0, -500], [x0 - 300, 0, -500], shadeRgb(soilCol, 0.82), null);
+      const hS0 = BASE_FLOOR_MM + getRawElevationMm(x0, BOARD_L) * state.zScale;
+      const hS1 = BASE_FLOOR_MM + getRawElevationMm(x1, BOARD_L) * state.zScale;
+      pushSoftQuad([x1 - 300, hS1, 500], [x0 - 300, hS0, 500], [x0 - 300, 0, 500], [x1 - 300, 0, 500], shadeRgb(soilCol, 0.95), null);
+    }
+    for (let iy = 0; iy < sy; iy++) {
+      const y0 = (iy / sy) * BOARD_L, y1 = ((iy + 1) / sy) * BOARD_L;
+      const hW0 = BASE_FLOOR_MM + getRawElevationMm(0, y0) * state.zScale;
+      const hW1 = BASE_FLOOR_MM + getRawElevationMm(0, y1) * state.zScale;
+      pushSoftQuad([-300, hW1, y1 - 500], [-300, hW0, y0 - 500], [-300, 0, y0 - 500], [-300, 0, y1 - 500], shadeRgb(soilCol, 0.78), null);
+      const hE0 = BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y0) * state.zScale;
+      const hE1 = BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y1) * state.zScale;
+      pushSoftQuad([300, hE0, y0 - 500], [300, hE1, y1 - 500], [300, 0, y1 - 500], [300, 0, y0 - 500], shadeRgb(soilCol, 0.98), null);
+    }
+
+    // Precompute smooth corner elevation & colors at grid vertices so adjacent quads blend seamlessly!
+    const cols = sx + 1, rows = sy + 1;
+    const cornerH = new Float32Array(cols * rows);
+    const cornerR = new Uint8Array(cols * rows);
+    const cornerG = new Uint8Array(cols * rows);
+    const cornerB = new Uint8Array(cols * rows);
+    for (let iy = 0; iy <= sy; iy++) {
+      const y = (iy / sy) * BOARD_L;
+      for (let ix = 0; ix <= sx; ix++) {
+        const x = (ix / sx) * BOARD_W;
+        const idx = iy * cols + ix;
+        const rh = getRawElevationMm(x, y);
+        cornerH[idx] = BASE_FLOOR_MM + rh * state.zScale;
+        const rhL = getRawElevationMm(Math.max(0, x - 12), y);
+        const rhR = getRawElevationMm(Math.min(BOARD_W, x + 12), y);
+        const rhU = getRawElevationMm(x, Math.max(0, y - 12));
+        const rhD = getRawElevationMm(x, Math.min(BOARD_L, y + 12));
+        const shade = Math.max(0.65, Math.min(1.16, 0.89 + (rhL - rhR + rhU - rhD) * 0.016));
+        const c = terrainLandColor(x, y, rh, state.styleMode);
+        const rgb = shadeRgb(c, shade);
+        cornerR[idx] = rgb[0]; cornerG[idx] = rgb[1]; cornerB[idx] = rgb[2];
+      }
+    }
+
+    for (let iy = 0; iy < sy; iy++) {
+      const y0 = (iy / sy) * BOARD_L, y1 = ((iy + 1) / sy) * BOARD_L;
+      for (let ix = 0; ix < sx; ix++) {
+        const x0 = (ix / sx) * BOARD_W, x1 = ((ix + 1) / sx) * BOARD_W;
+        const i00 = iy * cols + ix, i11 = (iy + 1) * cols + (ix + 1);
+        const i10 = iy * cols + (ix + 1), i01 = (iy + 1) * cols + ix;
+        const c0 = [cornerR[i00], cornerG[i00], cornerB[i00]];
+        const c2 = [cornerR[i11], cornerG[i11], cornerB[i11]];
+        pushSoftQuad(
+          [x0 - 300, cornerH[i00], y0 - 500], [x1 - 300, cornerH[i10], y0 - 500],
+          [x1 - 300, cornerH[i11], y1 - 500], [x0 - 300, cornerH[i01], y1 - 500],
+          c0, highQuality ? c2 : null
+        );
+      }
+    }
+    quads.sort((a, b) => b.d - a.d);
+    ctx.lineWidth = 1.15;
+    ctx.lineJoin = 'round';
+    for (const q of quads) {
+      ctx.beginPath();
+      ctx.moveTo(q.p0.x, q.p0.y); ctx.lineTo(q.p1.x, q.p1.y);
+      ctx.lineTo(q.p2.x, q.p2.y); ctx.lineTo(q.p3.x, q.p3.y);
+      ctx.closePath();
+      if (q.c2 && q.c2 !== q.c0 && Math.hypot(q.p2.x - q.p0.x, q.p2.y - q.p0.y) > 2.5) {
+        const grad = ctx.createLinearGradient(q.p0.x, q.p0.y, q.p2.x, q.p2.y);
+        grad.addColorStop(0, q.c0);
+        grad.addColorStop(1, q.c2);
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = grad;
+      } else {
+        ctx.fillStyle = q.c0;
+        ctx.strokeStyle = q.c0;
+      }
+      ctx.stroke();
+      ctx.fill();
+    }
+
+    // Smooth continuous Nam Rom river, tributaries & tactical roads clipped cleanly inside board boundary
+    drawSoftTerrainRibbon(ctx, vpMat, RIVER_MAIN, 6.8, '#2d7fdc', vx, vy, vw, vh);
+    for (const tr of TRIBUTARIES) drawSoftTerrainRibbon(ctx, vpMat, tr, 3.8, '#2d7fdc', vx, vy, vw, vh);
+    const roadHex = state.styleMode === 'museum' ? '#26211f' : '#a38561';
+    for (const rp of ROAD_PATHS) drawSoftTerrainRibbon(ctx, vpMat, rp, 2.4, roadHex, vx, vy, vw, vh);
+
+    if (state.showGrid) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= BOARD_W; gx += 100) {
+        ctx.beginPath();
+        for (let gy = 0; gy <= BOARD_L; gy += 50) {
+          const p = projectPoint(vpMat, gx - 300, getDisplayY(gx, gy, state.zScale) + 0.4, gy - 500, vx, vy, vw, vh);
+          if (p) { if (gy === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+        }
+        ctx.stroke();
+      }
+      for (let gy = 0; gy <= BOARD_L; gy += 100) {
+        ctx.beginPath();
+        for (let gx = 0; gx <= BOARD_W; gx += 50) {
+          const p = projectPoint(vpMat, gx - 300, getDisplayY(gx, gy, state.zScale) + 0.4, gy - 500, vx, vy, vw, vh);
+          if (p) { if (gx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+        }
+        ctx.stroke();
+      }
+    }
+
+    drawSoftTriBatch(ctx, vpMat, lastPropsVerts, vx, vy, vw, vh);
+    ctx.restore();
+  }
+
+  let softZBuf = null, softImgData = null, softU32 = null;
+
+  function rasterizeSoftZBuffer(sctx, vpMat, vw, vh) {
+    const rw = Math.min(760, Math.max(460, Math.round(vw * 0.85)));
+    const rh = Math.max(280, Math.round(rw * vh / Math.max(1, vw)));
+    const nPix = rw * rh;
+    if (!softZBuf || softZBuf.length !== nPix) {
+      softZBuf = new Float32Array(nPix);
+      softImgData = sctx.createImageData(rw, rh);
+      softU32 = new Uint32Array(softImgData.data.buffer);
+    }
+    softZBuf.fill(1.0);
+    // Clear background (#eaf0f5 or #141923 in little-endian ABGR)
+    softU32.fill(state.isLight ? 0xfff5f0ea : 0xff231914);
+
+    const zbuf = softZBuf, u32 = softU32;
+    const drawTriZ = (x0, y0, z0, r0, g0, b0, x1, y1, z1, r1, g1, b1, x2, y2, z2, r2, g2, b2) => {
+      const area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+      if (Math.abs(area) < 0.04) return;
+      const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+      const maxX = Math.min(rw - 1, Math.ceil(Math.max(x0, x1, x2)));
+      const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+      const maxY = Math.min(rh - 1, Math.ceil(Math.max(y0, y1, y2)));
+      if (minX > maxX || minY > maxY) return;
+      const invArea = 1 / area;
+      const dw0x = (y1 - y2) * invArea, dw0y = (x2 - x1) * invArea;
+      const dw1x = (y2 - y0) * invArea, dw1y = (x0 - x2) * invArea;
+      const sy0 = minY + 0.5, sx0 = minX + 0.5;
+      let w0Row = ((x1 - sx0) * (y2 - sy0) - (y1 - sy0) * (x2 - sx0)) * invArea;
+      let w1Row = ((x2 - sx0) * (y0 - sy0) - (y2 - sy0) * (x0 - sx0)) * invArea;
+
+      for (let py = minY; py <= maxY; py++) {
+        let w0 = w0Row, w1 = w1Row, idx = py * rw + minX;
+        for (let px = minX; px <= maxX; px++) {
+          const w2 = 1 - w0 - w1;
+          if (w0 >= -0.002 && w1 >= -0.002 && w2 >= -0.002) {
+            const z = w0 * z0 + w1 * z1 + w2 * z2;
+            if (z < zbuf[idx] && z >= -1 && z <= 1) {
+              zbuf[idx] = z;
+              const r = (w0 * r0 + w1 * r1 + w2 * r2) | 0;
+              const g = (w0 * g0 + w1 * g1 + w2 * g2) | 0;
+              const b = (w0 * b0 + w1 * b1 + w2 * b2) | 0;
+              u32[idx] = (255 << 24) | ((b < 0 ? 0 : b > 255 ? 255 : b) << 16) | ((g < 0 ? 0 : g > 255 ? 255 : g) << 8) | (r < 0 ? 0 : r > 255 ? 255 : r);
+            }
+          }
+          w0 += dw0x; w1 += dw1x; idx++;
+        }
+        w0Row += dw0y; w1Row += dw1y;
+      }
+    };
+
+    const projZ = (wx, wy, wz) => {
+      const cx = vpMat[0] * wx + vpMat[4] * wy + vpMat[8] * wz + vpMat[12];
+      const cy = vpMat[1] * wx + vpMat[5] * wy + vpMat[9] * wz + vpMat[13];
+      const cz = vpMat[2] * wx + vpMat[6] * wy + vpMat[10] * wz + vpMat[14];
+      const cw = vpMat[3] * wx + vpMat[7] * wy + vpMat[11] * wz + vpMat[15];
+      if (cw <= 0.01) return null;
+      return [(cx / cw * 0.5 + 0.5) * rw, (1 - (cy / cw * 0.5 + 0.5)) * rh, cz / cw];
+    };
+
+    // 1. Gouraud-interpolated Terrain (64x106 smooth triangles)
+    const sx = 64, sy = 106, cols = sx + 1, rows = sy + 1;
+    const vxArr = new Float32Array(cols * rows * 6);
+    const vOk = new Uint8Array(cols * rows);
+    for (let iy = 0; iy <= sy; iy++) {
+      const y = (iy / sy) * BOARD_L;
+      for (let ix = 0; ix <= sx; ix++) {
+        const x = (ix / sx) * BOARD_W;
+        const k = iy * cols + ix, rhE = getRawElevationMm(x, y);
+        const wy = BASE_FLOOR_MM + rhE * state.zScale;
+        const p = projZ(x - 300, wy, y - 500);
+        if (!p) continue;
+        vOk[k] = 1;
+        const rhL = getRawElevationMm(Math.max(0, x - 10), y), rhR = getRawElevationMm(Math.min(BOARD_W, x + 10), y);
+        const rhU = getRawElevationMm(x, Math.max(0, y - 10)), rhD = getRawElevationMm(x, Math.min(BOARD_L, y + 10));
+        const nx = (rhL - rhR) * state.zScale / 20, ny = 1, nz = (rhU - rhD) * state.zScale / 20;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        const shade = 0.40 + 0.14 * (ny / nl) + Math.max(0, (nx * 0.52 + ny * 0.77 + nz * 0.36) / nl) * 0.62;
+        const c = terrainLandColor(x, y, rhE, state.styleMode);
+        const o = k * 6;
+        vxArr[o] = p[0]; vxArr[o + 1] = p[1]; vxArr[o + 2] = p[2];
+        vxArr[o + 3] = Math.min(255, c[0] * 255 * shade);
+        vxArr[o + 4] = Math.min(255, c[1] * 255 * shade);
+        vxArr[o + 5] = Math.min(255, c[2] * 255 * shade);
+      }
+    }
+    for (let iy = 0; iy < sy; iy++) for (let ix = 0; ix < sx; ix++) {
+      const a = iy * cols + ix, b = a + 1, c = a + cols, d = c + 1;
+      if (vOk[a] && vOk[b] && vOk[c] && vOk[d]) {
+        const ao = a * 6, bo = b * 6, co = c * 6, dO = d * 6;
+        drawTriZ(vxArr[ao], vxArr[ao+1], vxArr[ao+2], vxArr[ao+3], vxArr[ao+4], vxArr[ao+5],
+                 vxArr[co], vxArr[co+1], vxArr[co+2], vxArr[co+3], vxArr[co+4], vxArr[co+5],
+                 vxArr[bo], vxArr[bo+1], vxArr[bo+2], vxArr[bo+3], vxArr[bo+4], vxArr[bo+5]);
+        drawTriZ(vxArr[bo], vxArr[bo+1], vxArr[bo+2], vxArr[bo+3], vxArr[bo+4], vxArr[bo+5],
+                 vxArr[co], vxArr[co+1], vxArr[co+2], vxArr[co+3], vxArr[co+4], vxArr[co+5],
+                 vxArr[dO], vxArr[dO+1], vxArr[dO+2], vxArr[dO+3], vxArr[dO+4], vxArr[dO+5]);
+      }
+    }
+
+    // 1B. Crisp Z-buffered River, Streams & Roads (zero pixel staircase, occluded properly by bridges/runways!)
+    const drawRibbonZ = (pts, halfW, col) => {
+      const sampled = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+        const steps = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 22));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          sampled.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+        }
+      }
+      sampled.push(pts[pts.length - 1]);
+      for (let i = 0; i < sampled.length - 1; i++) {
+        const [ax, ay] = sampled[i], [bx, by] = sampled[i + 1];
+        const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+        const px = (-dy / l) * halfW, py = (dx / l) * halfW;
+        const ya0 = getDisplayY(ax + px, ay + py, state.zScale) + 0.55;
+        const ya1 = getDisplayY(ax - px, ay - py, state.zScale) + 0.55;
+        const yb0 = getDisplayY(bx + px, by + py, state.zScale) + 0.55;
+        const yb1 = getDisplayY(bx - px, by - py, state.zScale) + 0.55;
+        const w0 = [ax + px - 300, Math.max(ya0, getDisplayY(ax, ay, state.zScale) + 0.55), ay + py - 500];
+        const w1 = [ax - px - 300, Math.max(ya1, getDisplayY(ax, ay, state.zScale) + 0.55), ay - py - 500];
+        const w2 = [bx - px - 300, Math.max(yb1, getDisplayY(bx, by, state.zScale) + 0.55), by - py - 500];
+        const w3 = [bx + px - 300, Math.max(yb0, getDisplayY(bx, by, state.zScale) + 0.55), by + py - 500];
+        const p0 = projZ(w0[0], w0[1], w0[2]), p1 = projZ(w1[0], w1[1], w1[2]);
+        const p2 = projZ(w2[0], w2[1], w2[2]), p3 = projZ(w3[0], w3[1], w3[2]);
+        if (!p0 || !p1 || !p2 || !p3) continue;
+        const r = col[0] * 255, g = col[1] * 255, b = col[2] * 255;
+        drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
+        drawTriZ(p0[0], p0[1], p0[2], r, g, b, p2[0], p2[1], p2[2], r, g, b, p3[0], p3[1], p3[2], r, g, b);
+      }
+    };
+    drawRibbonZ(RIVER_MAIN, 6.2, [0.16, 0.48, 0.85]);
+    for (const tr of TRIBUTARIES) drawRibbonZ(tr, 3.6, [0.16, 0.48, 0.85]);
+    const roadZCol = state.styleMode === 'museum' ? [0.15, 0.13, 0.12] : [0.60, 0.48, 0.34];
+    for (const rp of ROAD_PATHS) drawRibbonZ(rp, 2.3, roadZCol);
+
+    // 2. Soil Skirts & Wooden 62mm Cabinet Walls (subdivided into 16 segments for clip accuracy)
+    const drawQuadZ = (w0, w1, w2, w3, col, shade) => {
+      const p0 = projZ(w0[0], w0[1], w0[2]), p1 = projZ(w1[0], w1[1], w1[2]);
+      const p2 = projZ(w2[0], w2[1], w2[2]), p3 = projZ(w3[0], w3[1], w3[2]);
+      if (!p0 || !p1 || !p2 || !p3) return;
+      const r = col[0] * 255 * shade, g = col[1] * 255 * shade, b = col[2] * 255 * shade;
+      drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
+      drawTriZ(p0[0], p0[1], p0[2], r, g, b, p2[0], p2[1], p2[2], r, g, b, p3[0], p3[1], p3[2], r, g, b);
+    };
+    const pw = 308, pl = 508, ph = -62, woodDark = [0.25, 0.16, 0.10], woodTop = [0.33, 0.22, 0.14], soilCol = [0.36, 0.27, 0.21];
+    for (let i = 0; i < 20; i++) {
+      const t0 = i / 20, t1 = (i + 1) / 20;
+      const wx0 = -pw + t0 * pw * 2, wx1 = -pw + t1 * pw * 2, wz0 = -pl + t0 * pl * 2, wz1 = -pl + t1 * pl * 2;
+      drawQuadZ([wx0, 0, -pl], [wx1, 0, -pl], [wx1, ph, -pl], [wx0, ph, -pl], woodDark, 0.85);
+      drawQuadZ([wx1, 0, pl], [wx0, 0, pl], [wx0, ph, pl], [wx1, ph, pl], woodDark, 0.95);
+      drawQuadZ([-pw, 0, wz1], [-pw, 0, wz0], [-pw, ph, wz0], [-pw, ph, wz1], woodDark, 0.78);
+      drawQuadZ([pw, 0, wz0], [pw, 0, wz1], [pw, ph, wz1], [pw, ph, wz0], woodDark, 1.0);
+      drawQuadZ([wx0, 0, -pl], [wx1, 0, -pl], [wx1, 0, -500], [wx0, 0, -500], woodTop, 0.92);
+      drawQuadZ([wx0, 0, 500], [wx1, 0, 500], [wx1, 0, pl], [wx0, 0, pl], woodTop, 0.92);
+      drawQuadZ([-pw, 0, wz0], [-300, 0, wz0], [-300, 0, wz1], [-pw, 0, wz1], woodTop, 0.92);
+      drawQuadZ([300, 0, wz0], [pw, 0, wz0], [pw, 0, wz1], [300, 0, wz1], woodTop, 0.92);
+    }
+    for (let ix = 0; ix < 40; ix++) {
+      const x0 = (ix / 40) * BOARD_W, x1 = ((ix + 1) / 40) * BOARD_W;
+      drawQuadZ([x0 - 300, BASE_FLOOR_MM + getRawElevationMm(x0, 0) * state.zScale, -500], [x1 - 300, BASE_FLOOR_MM + getRawElevationMm(x1, 0) * state.zScale, -500], [x1 - 300, 0, -500], [x0 - 300, 0, -500], soilCol, 0.82);
+      drawQuadZ([x1 - 300, BASE_FLOOR_MM + getRawElevationMm(x1, BOARD_L) * state.zScale, 500], [x0 - 300, BASE_FLOOR_MM + getRawElevationMm(x0, BOARD_L) * state.zScale, 500], [x0 - 300, 0, 500], [x1 - 300, 0, 500], soilCol, 0.95);
+    }
+    for (let iy = 0; iy < 64; iy++) {
+      const y0 = (iy / 64) * BOARD_L, y1 = ((iy + 1) / 64) * BOARD_L;
+      drawQuadZ([-300, BASE_FLOOR_MM + getRawElevationMm(0, y1) * state.zScale, y1 - 500], [-300, BASE_FLOOR_MM + getRawElevationMm(0, y0) * state.zScale, y0 - 500], [-300, 0, y0 - 500], [-300, 0, y1 - 500], soilCol, 0.78);
+      drawQuadZ([300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y0) * state.zScale, y0 - 500], [300, BASE_FLOOR_MM + getRawElevationMm(BOARD_W, y1) * state.zScale, y1 - 500], [300, 0, y1 - 500], [300, 0, y0 - 500], soilCol, 0.98);
+    }
+
+    // 3. All 3D Props into Z-Buffer (Exact pixel-level occlusion — ZERO zig-zag on 3.5" screen!)
+    for (let i = 0; i < lastPropsVerts.length; i += 30) {
+      const p0 = projZ(lastPropsVerts[i], lastPropsVerts[i + 1], lastPropsVerts[i + 2]);
+      const p1 = projZ(lastPropsVerts[i + 10], lastPropsVerts[i + 11], lastPropsVerts[i + 12]);
+      const p2 = projZ(lastPropsVerts[i + 20], lastPropsVerts[i + 21], lastPropsVerts[i + 22]);
+      if (!p0 || !p1 || !p2) continue;
+      const nx = lastPropsVerts[i + 3], ny = lastPropsVerts[i + 4], nz = lastPropsVerts[i + 5];
+      const shade = 0.42 + 0.14 * ny + Math.max(0, nx * 0.52 + ny * 0.77 + nz * 0.36) * 0.60;
+      const r = lastPropsVerts[i + 6] * 255 * shade, g = lastPropsVerts[i + 7] * 255 * shade, b = lastPropsVerts[i + 8] * 255 * shade;
+      drawTriZ(p0[0], p0[1], p0[2], r, g, b, p1[0], p1[1], p1[2], r, g, b, p2[0], p2[1], p2[2], r, g, b);
+    }
+
+    const tmpC = document.createElement('canvas');
+    tmpC.width = rw; tmpC.height = rh;
+    tmpC.getContext('2d').putImageData(softImgData, 0, 0);
+    sctx.save();
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(tmpC, 0, 0, vw, vh);
+    if (state.showGrid) {
+      sctx.strokeStyle = 'rgba(255,255,255,0.20)';
+      sctx.lineWidth = 1;
+      for (let gx = 0; gx <= BOARD_W; gx += 100) {
+        sctx.beginPath();
+        for (let gy = 0; gy <= BOARD_L; gy += 50) {
+          const p = projectPoint(vpMat, gx - 300, getDisplayY(gx, gy, state.zScale) + 0.4, gy - 500, 0, 0, vw, vh);
+          if (p) { if (gy === 0) sctx.moveTo(p.x, p.y); else sctx.lineTo(p.x, p.y); }
+        }
+        sctx.stroke();
+      }
+      for (let gy = 0; gy <= BOARD_L; gy += 100) {
+        sctx.beginPath();
+        for (let gx = 0; gx <= BOARD_W; gx += 50) {
+          const p = projectPoint(vpMat, gx - 300, getDisplayY(gx, gy, state.zScale) + 0.4, gy - 500, 0, 0, vw, vh);
+          if (p) { if (gx === 0) sctx.moveTo(p.x, p.y); else sctx.lineTo(p.x, p.y); }
+        }
+        sctx.stroke();
+      }
+    }
+    sctx.restore();
+  }
+
+  function drawSoftware3DTerrainFallback(vpMat, vx, vy, vw, vh, dpr, camObj) {
+    const key = `${vx},${vy},${vw},${vh}|${state.styleMode}|${state.zScale}|${state.showGrid}|${propsBuildId}|${camObj.yaw.toFixed(4)},${camObj.pitch.toFixed(4)},${camObj.dist.toFixed(1)},${camObj.tx.toFixed(1)},${camObj.ty.toFixed(1)},${camObj.tz.toFixed(1)}`;
+    // Cache Z-buffered Gouraud-smooth terrain+props when camera is still!
+    if (state.viewMode === 'single' && !dragging && !state.targetCam && !state.autoRotate) {
+      if (!softCacheCanvas) softCacheCanvas = document.createElement('canvas');
+      const cw = Math.max(1, Math.floor(vw * dpr)), ch = Math.max(1, Math.floor(vh * dpr));
+      if (softCacheCanvas.width !== cw || softCacheCanvas.height !== ch) {
+        softCacheCanvas.width = cw; softCacheCanvas.height = ch; softCacheKey = '';
+      }
+      if (softCacheKey !== key) {
+        const sctx = softCacheCanvas.getContext('2d');
+        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        rasterizeSoftZBuffer(sctx, vpMat, vw, vh);
+        softCacheKey = key;
+      }
+      hudCtx.drawImage(softCacheCanvas, 0, 0, vw, vh);
+    } else {
+      renderSoftwareViewportToCtx(hudCtx, vpMat, vx, vy, vw, vh, false);
+    }
+  }
+
+  function drawSceneViewport(vpMat, vx, vy, vw, vh, dpr, titleLabel, timeSec, camObj) {
+    const useGl = Boolean(gl && !glContextLost);
+    if (useGl) {
+      const glY = glCanvas.height - (vy + vh) * dpr;
+      gl.viewport(vx * dpr, glY, vw * dpr, vh * dpr);
+      gl.scissor(vx * dpr, glY, vw * dpr, vh * dpr);
+
+      if (state.isLight) gl.clearColor(0.92, 0.94, 0.96, 1.0);
+      else gl.clearColor(0.08, 0.10, 0.14, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(uVP, false, vpMat);
+      gl.uniform3f(uLightDir, 0.65, 0.95, 0.45);
+      gl.uniform1f(uShowGrid, state.showGrid ? 1.0 : 0.0);
+    } else {
+      drawSoftware3DTerrainFallback(vpMat, vx, vy, vw, vh, dpr, camObj || state.cam);
+    }
+
+    const stride = 10 * 4;
+
+    if (useGl) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, terrainBuf);
+      gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0); gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 12); gl.enableVertexAttribArray(locNorm);
+      gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 24); gl.enableVertexAttribArray(locCol);
+      gl.vertexAttribPointer(locIsTerr, 1, gl.FLOAT, false, stride, 36); gl.enableVertexAttribArray(locIsTerr);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, terrainIdxBuf);
+      gl.drawElements(gl.TRIANGLES, terrainIndexCount, gl.UNSIGNED_SHORT, 0);
+
+      if (propsVertexCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, propsBuf);
+        gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 12);
+        gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 24);
+        gl.vertexAttribPointer(locIsTerr, 1, gl.FLOAT, false, stride, 36);
+        gl.drawArrays(gl.TRIANGLES, 0, propsVertexCount);
+      }
+    }
+
+    hudCtx.save();
+    hudCtx.beginPath(); hudCtx.rect(vx, vy, vw, vh); hudCtx.clip();
+
+    const compact = state.viewMode === 'quad';
+    const phaseNum = state.phase === 'all' ? 0 : parseInt(state.phase, 10);
+
+    // 1. Airfield Military Plaques (White rectangle + Black airplane icon ✈)
+    if (state.showAirfieldSign) {
+      drawAirfieldPlaque(hudCtx, vpMat, 252, 365, 36, 78, -0.22, vx, vy, vw, vh); // Mường Thanh
+      drawAirfieldPlaque(hudCtx, vpMat, 325, 808, 28, 56, -0.18, vx, vy, vw, vh); // Hồng Cúm
+    }
+
+    // 2. Curved Red Swallow-Tail Tactical Arrows + 3-Color Glowing LEDs!
+    if (state.showArrowsLed) {
+      for (const arrow of LED_ARROWS) {
+        if (phaseNum !== 0 && arrow.phase !== phaseNum) continue;
+        drawTacticalLedArrow(hudCtx, vpMat, arrow, vx, vy, vw, vh, compact, timeSec);
+      }
+    }
+
+    // 2B. Historical Overlays (A1 960kg Blast Crater LED + 49m Tunnel, Manual Artillery Trail, Muong Phang HQ Arrow, Compass & Scale Bar)
+    if (state.showHistoryExtra) {
+      // 1) A1 960kg Explosive Blast Glow & 49m Underground Tunnel (Phase 3 / All)
+      if (phaseNum === 0 || phaseNum === 3) {
+        const pA1 = projectPoint(vpMat, 405 - 300, getDisplayY(405, 525, state.zScale) + 3, 525 - 500, vx, vy, vw, vh);
+        const pTun = projectPoint(vpMat, 438 - 300, getDisplayY(438, 526, state.zScale) + 3, 526 - 500, vx, vy, vw, vh);
+        if (pA1 && pTun) {
+          hudCtx.strokeStyle = '#fb923c';
+          hudCtx.lineWidth = 2.2;
+          hudCtx.setLineDash([4, 3]);
+          hudCtx.beginPath(); hudCtx.moveTo(pTun.x, pTun.y); hudCtx.lineTo(pA1.x, pA1.y); hudCtx.stroke();
+          hudCtx.setLineDash([]);
+        }
+        if (pA1) {
+          const pulse = 0.75 + 0.25 * Math.sin(timeSec * 6.0);
+          const r = (compact ? 11 : 17) * pulse;
+          const g = hudCtx.createRadialGradient(pA1.x, pA1.y, 1, pA1.x, pA1.y, r);
+          g.addColorStop(0, 'rgba(255, 237, 213, 0.95)');
+          g.addColorStop(0.45, 'rgba(249, 115, 22, 0.80)');
+          g.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          hudCtx.fillStyle = g;
+          hudCtx.beginPath(); hudCtx.arc(pA1.x, pA1.y, r, 0, Math.PI * 2); hudCtx.fill();
+          if (!compact) {
+            hudCtx.font = '700 9.5px sans-serif';
+            const txt = '💥 Hố bộc phá 960kg (6/5)';
+            const tw = hudCtx.measureText(txt).width;
+            hudCtx.fillStyle = 'rgba(154, 52, 18, 0.92)';
+            roundRect(hudCtx, pA1.x + 10, pA1.y - 8, tw + 10, 16, 3); hudCtx.fill();
+            hudCtx.fillStyle = '#ffedd5'; hudCtx.textBaseline = 'middle';
+            hudCtx.fillText(txt, pA1.x + 15, pA1.y);
+          }
+        }
+      }
+
+      // 2) Manual Artillery-Hauling Trail (Nà Nhạn -> Pú Tà Lèng -> Bản Tấu)
+      const haulPts = [[592, 92], [548, 130], [485, 165], [515, 225]];
+      hudCtx.beginPath();
+      let started = false;
+      for (const [hx, hy] of haulPts) {
+        const hp = projectPoint(vpMat, hx - 300, getDisplayY(hx, hy, state.zScale) + 5, hy - 500, vx, vy, vw, vh);
+        if (!hp) continue;
+        if (!started) { hudCtx.moveTo(hp.x, hp.y); started = true; } else hudCtx.lineTo(hp.x, hp.y);
+      }
+      hudCtx.strokeStyle = '#fbbf24';
+      hudCtx.lineWidth = compact ? 1.6 : 2.4;
+      hudCtx.setLineDash([6, 4]);
+      hudCtx.stroke();
+      hudCtx.setLineDash([]);
+
+      // 3) Muong Phang Command HQ Directional Signpost at North-East Corner
+      const pMP = projectPoint(vpMat, 548 - 300, getDisplayY(548, 48, state.zScale) + 12, 48 - 500, vx, vy, vw, vh);
+      if (pMP && !compact) {
+        hudCtx.font = '700 9.5px sans-serif';
+        const txt = '↗ Hướng SCH Mường Phăng (25 km)';
+        const tw = hudCtx.measureText(txt).width;
+        hudCtx.fillStyle = 'rgba(185, 28, 28, 0.92)';
+        hudCtx.strokeStyle = '#fde047'; hudCtx.lineWidth = 1.2;
+        roundRect(hudCtx, pMP.x - tw / 2 - 6, pMP.y - 9, tw + 12, 18, 3);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#fef9c3'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+        hudCtx.fillText(txt, pMP.x, pMP.y + 0.5); hudCtx.textAlign = 'left';
+      }
+
+      // 4) Muong Thanh Bridge Label
+      const pBr = projectPoint(vpMat, 312 - 300, getDisplayY(312, 478, state.zScale) + 10, 478 - 500, vx, vy, vw, vh);
+      if (pBr && !compact) {
+        hudCtx.font = '700 9px sans-serif';
+        const txt = 'Cầu Mường Thanh';
+        const tw = hudCtx.measureText(txt).width;
+        hudCtx.fillStyle = 'rgba(14, 116, 144, 0.9)';
+        roundRect(hudCtx, pBr.x - tw / 2 - 4, pBr.y - 7, tw + 8, 14, 2); hudCtx.fill();
+        hudCtx.fillStyle = '#ecfeff'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+        hudCtx.fillText(txt, pBr.x, pBr.y); hudCtx.textAlign = 'left';
+      }
+    }
+
+    // 4B) Mountain Recessed Speakers + 4 Clickable Physical Button Labels
+    if (state.showScreen35 && !compact) {
+      for (const [sx, sy, lbl] of [[112, 82, '🔊 Loa âm núi Trái (Ø52)'], [535, 915, '🔊 Loa âm núi Phải (Ø52)']]) {
+        const pSp = projectPoint(vpMat, sx - 300, getDisplayY(sx, sy, state.zScale) + 22, sy - 500, vx, vy, vw, vh);
+        if (pSp) {
+          hudCtx.font = '700 9px sans-serif';
+          const tw = hudCtx.measureText(lbl).width;
+          hudCtx.fillStyle = 'rgba(15, 118, 110, 0.92)';
+          hudCtx.strokeStyle = '#5eead4'; hudCtx.lineWidth = 1;
+          roundRect(hudCtx, pSp.x - tw / 2 - 5, pSp.y - 8, tw + 10, 16, 3);
+          hudCtx.fill(); hudCtx.stroke();
+          hudCtx.fillStyle = '#f0fdfa'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+          hudCtx.fillText(lbl, pSp.x, pSp.y + 0.5); hudCtx.textAlign = 'left';
+        }
+      }
+      // 4 Physical Push-Buttons labels (directly clickable!)
+      for (const b of PHYS_BUTTONS) {
+        const pB = projectPoint(vpMat, b.wx, 11, 536, vx, vy, vw, vh);
+        if (pB) {
+          const active = state.phase === b.phase;
+          hudCtx.font = '700 8.5px sans-serif';
+          const tw = hudCtx.measureText(b.label).width;
+          hudCtx.fillStyle = active ? b.hex : 'rgba(15, 23, 42, 0.90)';
+          hudCtx.strokeStyle = b.hex; hudCtx.lineWidth = active ? 2 : 1.2;
+          roundRect(hudCtx, pB.x - tw / 2 - 4, pB.y - 7.5, tw + 8, 15, 3);
+          hudCtx.fill(); hudCtx.stroke();
+          hudCtx.fillStyle = active && b.phase !== '2' ? '#0f172a' : '#f8fafc';
+          hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+          hudCtx.fillText(b.label, pB.x, pB.y + 0.5); hudCtx.textAlign = 'left';
+          screenPins.push({ id: b.id, phase: b.phase, x: pB.x, y: pB.y });
+        }
+      }
+    }
+
+    // 4C) Real-time 3D Parabolic Artillery Barrage Animation (Muzzle Flash -> Parabolic Shell -> Target Explosion!)
+    if (state.showArtilleryFire) {
+      const batteryPhases = [1, 1, 1, 2, 2, 3, 2, 3, 3];
+      const cycleDur = 2.6; // seconds per salvo cycle
+      VN_ARTILLERY_LIST.forEach((bat, idx) => {
+        const bp = batteryPhases[idx];
+        if (phaseNum !== 0 && bp !== phaseNum) return;
+
+        const tCycle = ((timeSec + idx * 0.43) % cycleDur) / cycleDur;
+        const sx = bat.x - 300, sz = bat.y - 500;
+        const sy = getDisplayY(bat.x, bat.y, state.zScale) + 6;
+        const tx = bat.tx - 300, tz = bat.ty - 500;
+        const ty = getDisplayY(bat.tx, bat.ty, state.zScale) + (bat.aa ? 65 : 3); // AA flak bursts in sky!
+        const arcH = bat.aa ? 28 : (55 + (idx % 3) * 18);
+
+        // 1. Muzzle Flash at cannon mouth (tCycle in 0..0.14)
+        if (tCycle < 0.14) {
+          const pM = projectPoint(vpMat, sx, sy + 2, sz, vx, vy, vw, vh);
+          if (pM) {
+            const f = 1 - tCycle / 0.14;
+            const r = (compact ? 9 : 15) * f;
+            const mg = hudCtx.createRadialGradient(pM.x, pM.y, 1, pM.x, pM.y, r);
+            mg.addColorStop(0, 'rgba(255, 255, 230, 0.98)');
+            mg.addColorStop(0.5, 'rgba(251, 146, 60, 0.85)');
+            mg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            hudCtx.fillStyle = mg;
+            hudCtx.beginPath(); hudCtx.arc(pM.x, pM.y, r, 0, Math.PI * 2); hudCtx.fill();
+          }
+        }
+
+        // 2. Flying Parabolic Shell + Glowing Tracer Tail (tCycle in 0..0.70)
+        if (tCycle < 0.70) {
+          const u = tCycle / 0.70;
+          const tailSteps = 8;
+          hudCtx.beginPath();
+          let startedArc = false;
+          for (let k = tailSteps; k >= 0; k--) {
+            const uk = Math.max(0, u - k * 0.028);
+            const px = sx + (tx - sx) * uk;
+            const pz = sz + (tz - sz) * uk;
+            const py = sy + (ty - sy) * uk + 4 * arcH * uk * (1 - uk);
+            const sp = projectPoint(vpMat, px, py, pz, vx, vy, vw, vh);
+            if (!sp) continue;
+            if (!startedArc) { hudCtx.moveTo(sp.x, sp.y); startedArc = true; } else hudCtx.lineTo(sp.x, sp.y);
+          }
+          hudCtx.strokeStyle = bat.aa ? 'rgba(252, 165, 165, 0.85)' : 'rgba(253, 186, 116, 0.85)';
+          hudCtx.lineWidth = compact ? 1.5 : 2.3;
+          hudCtx.stroke();
+
+          // Bright flying shell tip
+          const shX = sx + (tx - sx) * u, shZ = sz + (tz - sz) * u;
+          const shY = sy + (ty - sy) * u + 4 * arcH * u * (1 - u);
+          const pSh = projectPoint(vpMat, shX, shY, shZ, vx, vy, vw, vh);
+          if (pSh) {
+            hudCtx.fillStyle = '#fffbeb';
+            hudCtx.beginPath(); hudCtx.arc(pSh.x, pSh.y, compact ? 2.2 : 3.2, 0, Math.PI * 2); hudCtx.fill();
+          }
+        }
+
+        // 3. Impact Fireball + Expanding Shockwave Ring (tCycle in 0.70..1.0)
+        if (tCycle >= 0.70) {
+          const e = (tCycle - 0.70) / 0.30; // 0 -> 1
+          const pT = projectPoint(vpMat, tx, ty, tz, vx, vy, vw, vh);
+          if (pT) {
+            const rFire = (compact ? 11 : 19) * Math.sin(e * Math.PI);
+            if (rFire > 1) {
+              const eg = hudCtx.createRadialGradient(pT.x, pT.y, 1, pT.x, pT.y, rFire);
+              eg.addColorStop(0, `rgba(255, 250, 220, ${(1 - e) * 0.95})`);
+              eg.addColorStop(0.45, `rgba(249, 115, 22, ${(1 - e) * 0.85})`);
+              eg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+              hudCtx.fillStyle = eg;
+              hudCtx.beginPath(); hudCtx.arc(pT.x, pT.y, rFire, 0, Math.PI * 2); hudCtx.fill();
+            }
+            // Expanding shockwave ring
+            const rRing = (compact ? 14 : 25) * e;
+            hudCtx.strokeStyle = `rgba(253, 224, 71, ${(1 - e) * 0.75})`;
+            hudCtx.lineWidth = 1.6;
+            hudCtx.beginPath(); hudCtx.arc(pT.x, pT.y, rRing, 0, Math.PI * 2); hudCtx.stroke();
+          }
+        }
+      });
+    }
+
+    // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single mode)
+    if (!compact) {
+      const cx = vx + vw - 34, cy = vy + 36;
+      hudCtx.fillStyle = state.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.82)';
+      hudCtx.strokeStyle = state.isLight ? 'rgba(100,116,139,0.5)' : 'rgba(148,163,184,0.4)';
+      hudCtx.lineWidth = 1;
+      hudCtx.beginPath(); hudCtx.arc(cx, cy, 20, 0, Math.PI * 2); hudCtx.fill(); hudCtx.stroke();
+      // North red arrow
+      hudCtx.fillStyle = '#ef4444';
+      hudCtx.beginPath(); hudCtx.moveTo(cx, cy - 15); hudCtx.lineTo(cx - 4, cy); hudCtx.lineTo(cx + 4, cy); hudCtx.closePath(); hudCtx.fill();
+      hudCtx.fillStyle = state.isLight ? '#334155' : '#cbd5e1';
+      hudCtx.beginPath(); hudCtx.moveTo(cx, cy + 15); hudCtx.lineTo(cx - 4, cy); hudCtx.lineTo(cx + 4, cy); hudCtx.closePath(); hudCtx.fill();
+      hudCtx.font = '700 9px sans-serif'; hudCtx.fillStyle = '#ef4444'; hudCtx.textAlign = 'center';
+      hudCtx.fillText('B (N)', cx, cy - 23); hudCtx.textAlign = 'left';
+
+      // Scale Bar Badge
+      const sbTxt = 'Tỷ lệ 1:15.000  |  100 mm = 1,5 km';
+      hudCtx.font = '600 10px monospace';
+      const stw = hudCtx.measureText(sbTxt).width;
+      hudCtx.fillStyle = state.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.82)';
+      roundRect(hudCtx, vx + vw - stw - 22, vy + vh - 34, stw + 14, 22, 4); hudCtx.fill();
+      hudCtx.fillStyle = state.isLight ? '#0f172a' : '#f1f5f9';
+      hudCtx.textBaseline = 'middle';
+      hudCtx.fillText(sbTxt, vx + vw - stw - 15, vy + vh - 23);
+    }
+
+    // 3. Optional Header Banner Text
+    if (state.showBanner) {
+      const baseY = getDisplayY(300, 12, state.zScale);
+      const pBanner = projectPoint(vpMat, 0, baseY + 74, -490, vx, vy, vw, vh);
+      if (pBanner) {
+        const titleTxt = 'Chiến dịch Điện Biên Phủ (1954)';
+        hudCtx.font = compact ? '700 11px Georgia, serif' : '700 15px Georgia, serif';
+        const tw = hudCtx.measureText(titleTxt).width;
+        const bw = tw + 22, bh = compact ? 28 : 36;
+        hudCtx.fillStyle = 'rgba(255,255,255,0.95)'; hudCtx.strokeStyle = '#dc2626'; hudCtx.lineWidth = 1.6;
+        roundRect(hudCtx, pBanner.x - bw / 2, pBanner.y - bh / 2, bw, bh, 5);
+        hudCtx.fill(); hudCtx.stroke();
+        hudCtx.fillStyle = '#b91c1c'; hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'middle';
+        hudCtx.fillText(titleTxt, pBanner.x, pBanner.y - (compact ? 4 : 6));
+        hudCtx.font = compact ? 'italic 600 8px sans-serif' : 'italic 600 10px sans-serif';
+        hudCtx.fillStyle = '#334155';
+        hudCtx.fillText('56 ngày đêm — làm nên một huyền thoại', pBanner.x, pBanner.y + (compact ? 6 : 9));
+        hudCtx.textAlign = 'left';
+      }
+    }
+
+    // 4. Dimensions 600 x 1000 mm (offset cleanly in front of screen console!)
+    if (state.showDims) {
+      const dimCol = state.isLight ? 'rgba(30,41,59,0.85)' : 'rgba(226,232,240,0.85)';
+      const sL = projectPoint(vpMat, -300, -60, 588, vx, vy, vw, vh);
+      const sR = projectPoint(vpMat, 300, -60, 588, vx, vy, vw, vh);
+      if (sL && sR) {
+        hudCtx.strokeStyle = dimCol; hudCtx.lineWidth = 1.5;
+        hudCtx.beginPath(); hudCtx.moveTo(sL.x, sL.y); hudCtx.lineTo(sR.x, sR.y); hudCtx.stroke();
+        drawBadge(hudCtx, '600 mm (9,0 km)', (sL.x + sR.x) / 2, (sL.y + sR.y) / 2, state.isLight);
+      }
+      const wN = projectPoint(vpMat, -335, -18, -500, vx, vy, vw, vh);
+      const wS = projectPoint(vpMat, -335, -18, 500, vx, vy, vw, vh);
+      if (wN && wS) {
+        hudCtx.strokeStyle = dimCol; hudCtx.lineWidth = 1.5;
+        hudCtx.beginPath(); hudCtx.moveTo(wN.x, wN.y); hudCtx.lineTo(wS.x, wS.y); hudCtx.stroke();
+        drawBadge(hudCtx, '1000 mm (15,0 km)', (wN.x + wS.x) / 2, (wN.y + wS.y) / 2, state.isLight);
+      }
+    }
+
+    // 5. Crisp Flat White Plaque Labels (A1, A2, A3, C1, D1, D2, D3, E1, MƯỜNG THANH, ĐỒI HIM LAM...)
+    if (state.showLabels) {
+      hudCtx.font = compact ? '700 8.5px sans-serif' : '700 10px sans-serif';
+      for (const lm of LANDMARKS) {
+        if (lm.type === 'airfield') continue; // Already has its own airplane plaque!
+        if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
+        if (compact && ((lm.type === 'village' && lm.id !== 'bankeo') || lm.type === 'vn_artillery')) continue;
+
+        const wy = getDisplayY(lm.x, lm.y, state.zScale) + (lm.type === 'hq' ? 23.6 : lm.type === 'vn_artillery' ? 17.6 : 12.6);
+        const p = projectPoint(vpMat, lm.x - 300, wy, lm.y - 500 + 0.8, vx, vy, vw, vh);
+        if (!p) continue;
+
+        const isSel = lm.id === state.selectedId;
+        const isArt = lm.type === 'vn_artillery';
+        const txt = lm.code;
+        const tw = hudCtx.measureText(txt).width;
+        const padX = compact ? 4 : 5.5;
+        const boxH = compact ? 13 : 16;
+        const bw = tw + padX * 2;
+        const bx = p.x - bw / 2, by = p.y - boxH / 2;
+
+        // Clean white museum plaque for French/hills, emerald green plaque for VN Artillery!
+        hudCtx.fillStyle = isSel ? '#fde047' : (isArt ? 'rgba(6, 95, 70, 0.92)' : 'rgba(255, 255, 255, 0.94)');
+        hudCtx.strokeStyle = isSel ? '#b45309' : (isArt ? '#34d399' : '#334155');
+        hudCtx.lineWidth = isSel ? 1.8 : 1.0;
+        roundRect(hudCtx, bx, by, bw, boxH, 2);
+        hudCtx.fill(); hudCtx.stroke();
+
+        hudCtx.fillStyle = isSel ? '#0f172a' : (isArt ? '#ecfdf5' : '#0f172a');
+        hudCtx.textAlign = 'center';
+        hudCtx.textBaseline = 'middle';
+        hudCtx.fillText(txt, p.x, p.y + 0.5);
+        hudCtx.textAlign = 'left';
+
+        screenPins.push({ id: lm.id, x: p.x, y: p.y });
+      }
+    }
+
+    if (titleLabel) {
+      hudCtx.font = '600 11px sans-serif';
+      const tw = hudCtx.measureText(titleLabel).width;
+      hudCtx.fillStyle = state.isLight ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.86)';
+      hudCtx.strokeStyle = state.isLight ? 'rgba(148,163,184,0.6)' : 'rgba(71,85,105,0.7)';
+      hudCtx.lineWidth = 1;
+      roundRect(hudCtx, vx + 8, vy + 8, tw + 14, 21, 4);
+      hudCtx.fill(); hudCtx.stroke();
+      hudCtx.fillStyle = state.isLight ? '#0f172a' : '#f1f5f9';
+      hudCtx.textBaseline = 'middle';
+      hudCtx.fillText(titleLabel, vx + 15, vy + 18.5);
+    }
+
+    hudCtx.restore();
+  }
+
+  function resizeCanvases() {
+    const container = document.getElementById('viewportContainer');
+    const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    if (glCanvas.width !== Math.floor(w * dpr) || glCanvas.height !== Math.floor(h * dpr)) {
+      glCanvas.width = Math.floor(w * dpr); glCanvas.height = Math.floor(h * dpr);
+      hudCanvas.width = Math.floor(w * dpr); hudCanvas.height = Math.floor(h * dpr);
+    }
+    return { w, h, dpr };
+  }
+
+  let lastFrameMs = 0;
+  function render(nowMs) {
+    if (nowMs - lastFrameMs < 30 && !dragging) { requestAnimationFrame(render); return; }
+    lastFrameMs = nowMs;
+    const timeSec = nowMs * 0.001;
+    if (state.targetCam) {
+      let done = true;
+      for (const k of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) {
+        const diff = state.targetCam[k] - state.cam[k];
+        if (Math.abs(diff) > 0.002) { state.cam[k] += diff * 0.14; done = false; }
+        else state.cam[k] = state.targetCam[k];
+      }
+      if (done) state.targetCam = null;
+    }
+    if (state.autoRotate && state.viewMode === 'single') state.cam.yaw += 0.0045;
+
+    const { w, h, dpr } = resizeCanvases();
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hudCtx.clearRect(0, 0, w, h);
+    screenPins = [];
+
+    if (gl && !glContextLost) {
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.SCISSOR_TEST);
+    }
+
+    if (state.viewMode === 'single') {
+      drawSceneViewport(getCameraVP(state.cam, w / Math.max(1, h)), 0, 0, w, h, dpr, null, timeSec, state.cam);
+    } else {
+      const hw = Math.floor(w / 2), hh = Math.floor(h / 2);
+      const rects = [[0, 0, hw, hh], [hw, 0, w - hw, hh], [0, hh, hw, h - hh], [hw, hh, w - hw, h - hh]];
+      for (let i = 0; i < 4; i++) {
+        const [vx, vy, vw, vh] = rects[i];
+        const qCam = i === 0 ? state.cam : QUAD_VIEWS[i].cam;
+        const qTitle = QUAD_VIEWS[i].title;
+        drawSceneViewport(getCameraVP(qCam, vw / Math.max(1, vh)), vx, vy, vw, vh, dpr, qTitle, timeSec, qCam);
+      }
+      hudCtx.strokeStyle = state.isLight ? 'rgba(100,116,139,0.5)' : 'rgba(148,163,184,0.35)';
+      hudCtx.lineWidth = 1.5;
+      hudCtx.beginPath(); hudCtx.moveTo(hw, 0); hudCtx.lineTo(hw, h); hudCtx.moveTo(0, hh); hudCtx.lineTo(w, hh); hudCtx.stroke();
+    }
+    requestAnimationFrame(render);
+  }
+
+  // =========================================================================
+  // 9. POINTER & UI EVENTS
+  // =========================================================================
+  const viewportEl = document.getElementById('viewportContainer');
+  let dragging = false, dragButton = 0, lastX = 0, lastY = 0, downX = 0, downY = 0;
+
+  viewportEl.addEventListener('contextmenu', e => e.preventDefault());
+  viewportEl.addEventListener('pointerdown', e => {
+    dragging = true; dragButton = e.button; lastX = downX = e.clientX; lastY = downY = e.clientY;
+    state.targetCam = null; viewportEl.setPointerCapture(e.pointerId);
+  });
+  viewportEl.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    if (dragButton === 2 || e.shiftKey) {
+      const panSpeed = state.cam.dist * 0.0012, cosY = Math.cos(state.cam.yaw), sinY = Math.sin(state.cam.yaw);
+      state.cam.tx = Math.max(-350, Math.min(350, state.cam.tx - (dx * cosY + dy * sinY) * panSpeed));
+      state.cam.tz = Math.max(-550, Math.min(550, state.cam.tz - (-dx * sinY + dy * cosY) * panSpeed));
+    } else {
+      state.cam.yaw -= dx * 0.0065;
+      state.cam.pitch = Math.max(0.10, Math.min(1.53, state.cam.pitch + dy * 0.0065));
+    }
+  });
+  viewportEl.addEventListener('pointerup', e => {
+    if (!dragging) return; dragging = false;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5) {
+      const rect = viewportEl.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      let best = null, bestD = 26;
+      for (const pin of screenPins) {
+        const d = Math.hypot(pin.x - mx, pin.y - my);
+        if (d < bestD) { bestD = d; best = pin; }
+      }
+      if (best) {
+        if (best.phase) {
+          const btnEl = document.querySelector(`.phase-btn[data-phase="${best.phase}"]`);
+          if (btnEl) btnEl.click();
+        } else {
+          selectLandmark(best.id, false);
+        }
+      }
+    }
+  });
+  viewportEl.addEventListener('wheel', e => {
+    e.preventDefault(); state.targetCam = null;
+    const minD = state.appTab === 'diorama' ? 140 : 30;
+    state.cam.dist = Math.max(minD, Math.min(2200, state.cam.dist * (e.deltaY > 0 ? 1.1 : 0.91)));
+  }, { passive: false });
+
+  function selectLandmark(id, focusCamera) {
+    state.selectedId = id;
+    const lm = LANDMARKS.find(l => l.id === id);
+    if (!lm) return;
+
+    const totalZ = getDisplayY(lm.x, lm.y, state.zScale).toFixed(1);
+    const ledBadge = lm.phase === 1
+      ? '<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-500 font-medium">Đợt 1 • LED Đỏ</span>'
+      : lm.phase === 2
+      ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500 font-medium">Đợt 2 • LED Xanh</span>'
+      : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 font-medium">Đợt 3 • LED Vàng</span>';
+
+    document.getElementById('inspectorCard').innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="font-semibold text-sm leading-snug">${lm.name}</div>
+          <div class="text-[var(--muted-foreground)]">${lm.french} • ${lm.sector}</div>
+        </div>
+        ${ledBadge}
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-mono">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded p-1.5">
+          <div class="text-[10px] text-[var(--muted-foreground)]">X (T→Đ)</div>
+          <div class="font-semibold">${lm.x} mm</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded p-1.5">
+          <div class="text-[10px] text-[var(--muted-foreground)]">Y (B→N)</div>
+          <div class="font-semibold">${lm.y} mm</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded p-1.5">
+          <div class="text-[10px] text-[var(--muted-foreground)]">Cốt Z</div>
+          <div class="font-semibold">${totalZ} mm</div>
+        </div>
+      </div>
+      <p class="text-[var(--muted-foreground)] leading-relaxed">${lm.desc}</p>
+    `;
+
+    document.querySelectorAll('.lm-item').forEach(el => {
+      const active = el.dataset.id === id;
+      el.className = active
+        ? 'lm-item w-full text-left px-2 py-1 rounded flex items-center justify-between gap-2 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium'
+        : 'lm-item w-full text-left px-2 py-1 rounded flex items-center justify-between gap-2 hover:bg-[var(--accent)] text-[var(--foreground)] transition-colors';
+    });
+
+    if (focusCamera) {
+      if (state.viewMode !== 'single') setViewMode('single');
+      state.autoRotate = false; updateAutoRotateBtn();
+      state.targetCam = {
+        yaw: lm.x > 330 ? 0.55 : -0.45,
+        pitch: 0.58,
+        dist: 350,
+        tx: lm.x - 300,
+        ty: getDisplayY(lm.x, lm.y, state.zScale) + 6,
+        tz: lm.y - 500
+      };
+    }
+  }
+
+  function buildLandmarkDirectory() {
+    const list = document.getElementById('landmarkList');
+    list.innerHTML = LANDMARKS.map(lm => `
+      <button data-id="${lm.id}" class="lm-item w-full text-left px-2 py-1 rounded flex items-center justify-between gap-2 hover:bg-[var(--accent)] transition-colors">
+        <span class="truncate">${lm.name}</span>
+        <span class="font-mono text-[11px] opacity-75 shrink-0">${lm.x}, ${lm.y}</span>
+      </button>
+    `).join('');
+    list.querySelectorAll('.lm-item').forEach(btn => btn.addEventListener('click', () => selectLandmark(btn.dataset.id, true)));
+  }
+
+  function setStyleMode(mode) {
+    state.styleMode = mode;
+    const bm = document.getElementById('btnStyleMuseum'), bs = document.getElementById('btnStyleStem');
+    if (mode === 'museum') {
+      bm.className = 'px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]';
+      bs.className = 'px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]';
+      state.showStemProps = false;
+    } else {
+      bs.className = 'px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]';
+      bm.className = 'px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]';
+      state.showStemProps = true;
+    }
+    document.getElementById('chkStemProps').checked = state.showStemProps;
+    rebuildTerrainGeometry();
+    rebuildPropsGeometry();
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    const b1 = document.getElementById('btnModeSingle'), b4 = document.getElementById('btnModeQuad'), pBar = document.getElementById('presetBar');
+    if (mode === 'single') {
+      b1.className = 'px-2.5 py-1 rounded font-medium transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]';
+      b4.className = 'px-2.5 py-1 rounded font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      pBar.style.opacity = '1'; pBar.style.pointerEvents = 'auto';
+    } else {
+      b4.className = 'px-2.5 py-1 rounded font-medium transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]';
+      b1.className = 'px-2.5 py-1 rounded font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      pBar.style.opacity = '0.45'; pBar.style.pointerEvents = 'none';
+    }
+  }
+  function updateAutoRotateBtn() {
+    document.getElementById('btnAutoRotate').className = state.autoRotate
+      ? 'px-2 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
+      : 'px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition-colors';
+  }
+
+  document.getElementById('btnStyleMuseum').addEventListener('click', () => setStyleMode('museum'));
+  document.getElementById('btnStyleStem').addEventListener('click', () => setStyleMode('stem'));
+  document.getElementById('btnModeSingle').addEventListener('click', () => setViewMode('single'));
+  document.getElementById('btnModeQuad').addEventListener('click', () => setViewMode('quad'));
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
+    const key = btn.dataset.preset;
+    const p = PRESETS[key]; if (!p) return;
+    let needRebuild = false;
+    const ensureOn = (id, stateKey) => {
+      if (!state[stateKey]) {
+        state[stateKey] = true;
+        const el = document.getElementById(id);
+        if (el) el.checked = true;
+        needRebuild = true;
+      }
+    };
+    if (key === 'airfield') ensureOn('chkAirfield3D', 'showAirfield3D');
+    else if (key === 'artillery') ensureOn('chkArtilleryBunkers', 'showArtilleryBunkers');
+    else if (key === 'screen' || key === 'speakers') ensureOn('chkScreen35', 'showScreen35');
+    if (needRebuild) rebuildPropsGeometry();
+    state.autoRotate = false; updateAutoRotateBtn(); state.targetCam = { ...p };
+  }));
+  document.getElementById('btnAutoRotate').addEventListener('click', () => {
+    state.autoRotate = !state.autoRotate; if (state.autoRotate) state.targetCam = null; updateAutoRotateBtn();
+  });
+  // =========================================================================
+  // 10. LIVE SOFT AMBIENT MUSIC (Web Audio API) + VIETNAMESE NARRATION (TTS)
+  // =========================================================================
+  const NARRATION_SCRIPTS = {
+    all: 'Kính chào quý đại biểu đến với sa bàn Chiến dịch Điện Biên Phủ năm 1954, kích thước 600 nhân 1000 milimét, tỷ lệ 1 chia 15 nghìn. Trong 56 ngày đêm khoét núi, ngủ hầm, mưa dầm, cơm vắt, quân và dân ta đã đập tan tập đoàn cứ điểm mạnh nhất Đông Dương gồm 3 phân khu, 49 cứ điểm của thực dân Pháp trong lòng chảo Mường Thanh, làm nên chiến thắng lừng lẫy năm châu, chấn động địa cầu.',
+    1: 'Đợt tiến công thứ nhất, từ ngày 13 tháng 3 đến ngày 17 tháng 3 năm 1954. Pháo binh Đại đoàn 351 từ các hầm pháo khoét sâu trong sườn núi Đông Bắc và Tây Bắc đồng loạt khai hỏa. Quân ta tiêu diệt hoàn toàn cụm cứ điểm Him Lam đêm 13 tháng 3, Đồi Độc Lập rạng sáng 15 tháng 3, và bức hàng Bản Kéo ngày 17 tháng 3, đập tan toàn bộ Phân khu Bắc, mở toang cánh cửa vào lòng chảo Mường Thanh.',
+    2: 'Đợt tiến công thứ hai, từ ngày 30 tháng 3 đến ngày 26 tháng 4 năm 1954. Quân ta đồng loạt đánh chiếm dãy đồi chiến lược phía Đông gồm E1, D1, D2 và giằng co ác liệt tại C1, Đồi A1. Đồng thời, bộ đội ta đào hơn 200 kilômét giao thông hào vây lấn, cắt đôi Sân bay Mường Thanh, triệt hoàn toàn con đường tiếp tế đường không của địch.',
+    3: 'Đợt tiến công thứ ba, từ ngày 1 tháng 5 đến ngày 7 tháng 5 năm 1954. Đúng 20 giờ 30 phút đêm 6 tháng 5, khối bộc phá 960 kilôgam đặt qua đường hầm 49 mét nổ tung trên Đồi A1, phát hiệu lệnh tổng công kích. Chiều ngày 7 tháng 5, quân ta vượt Cầu Mường Thanh đánh thẳng vào Hầm Đờ Cát, bắt sống tướng Đờ Cát cùng toàn bộ Bộ tham mưu lúc 17 giờ 30 phút, và thu phục Phân khu Hồng Cúm trong đêm, kết thúc toàn thắng chiến dịch.'
+  };
+
+  let audioEnabled = true;
+  let audioCtx = null;
+  let bgmTimer = null;
+  let isSpeaking = false;
+
+  function setAudioStatus(text, speaking) {
+    const el = document.getElementById('audioStatusBar');
+    if (!el) return;
+    el.textContent = text;
+    el.className = speaking
+      ? 'text-[11px] font-medium px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 truncate'
+      : 'text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate';
+  }
+
+  // Gentle Vietnamese pentatonic ambient melody (C4-D4-E4-G4-A4-C5)
+  const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 440.00, 392.00, 329.63, 293.66];
+  let noteStep = 0;
+
+  function playSoftNote() {
+    if (!audioEnabled || isSpeaking) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const freq = PENTATONIC[noteStep % PENTATONIC.length];
+    noteStep++;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 2.3);
+  }
+
+  const bgmAudio = document.getElementById('bgmAudio');
+  if (bgmAudio) bgmAudio.volume = 0.35;
+
+  function startSoftMusic() {
+    if (!audioEnabled) return;
+    stopSoftMusic();
+    isSpeaking = false;
+    if (bgmAudio) {
+      bgmAudio.play().catch(() => {
+        playSoftNote();
+        bgmTimer = setInterval(playSoftNote, 1450);
+      });
+    }
+    setAudioStatus('🎵 Đang phát: Chiến thắng Điện Biên (Không lời)', false);
+  }
+
+  function stopSoftMusic() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    if (bgmAudio && !bgmAudio.paused) bgmAudio.pause();
+  }
+
+  function speakNarration(phaseKey) {
+    if (!audioEnabled) return;
+    // 1. Immediately stop background music & cancel any previous narration!
+    stopSoftMusic();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const text = NARRATION_SCRIPTS[phaseKey] || NARRATION_SCRIPTS.all;
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = 'vi-VN';
+      utt.rate = 0.98;
+      utt.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
+      if (viVoice) utt.voice = viVoice;
+
+      isSpeaking = true;
+      const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)' };
+      setAudioStatus(`🎙 Đang đọc thuyết minh: ${labels[phaseKey] || 'Toàn sa bàn'}...`, true);
+
+      utt.onend = () => {
+        isSpeaking = false;
+        if (audioEnabled) startSoftMusic(); // Auto-resume soft music when narration finishes!
+      };
+      utt.onerror = () => {
+        isSpeaking = false;
+        if (audioEnabled) startSoftMusic();
+      };
+      window.speechSynthesis.speak(utt);
+    }
+  }
+
+  document.getElementById('btnAudioToggle').addEventListener('click', () => {
+    audioEnabled = !audioEnabled;
+    const btn = document.getElementById('btnAudioToggle');
+    if (audioEnabled) {
+      btn.textContent = '🔊 Âm thanh: BẬT';
+      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
+      startSoftMusic();
+    } else {
+      btn.textContent = '🔇 Âm thanh: TẮT';
+      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
+      stopSoftMusic();
+      isSpeaking = false;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setAudioStatus('🔇 Đã tắt nhạc nền & giọng đọc', false);
+    }
+  });
+
+  // Start soft music on first user click on canvas (browser autoplay friendly)
+  let firstGestureDone = false;
+  document.addEventListener('pointerdown', () => {
+    if (!firstGestureDone && audioEnabled && !isSpeaking) {
+      firstGestureDone = true;
+      startSoftMusic();
+    }
+  }, { once: true });
+
+  document.querySelectorAll('.phase-btn').forEach(btn => btn.addEventListener('click', () => {
+    firstGestureDone = true;
+    state.phase = btn.dataset.phase;
+    document.querySelectorAll('.phase-btn').forEach(b => {
+      const active = b.dataset.phase === state.phase;
+      b.className = active
+        ? 'phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center gap-1.5'
+        : 'phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex items-center justify-center gap-1.5';
+    });
+    document.getElementById('phaseDesc').textContent = PHASE_INFO[state.phase];
+    rebuildPropsGeometry();
+    speakNarration(state.phase);
+  }));
+  document.getElementById('zScaleSlider').addEventListener('input', e => {
+    state.zScale = parseFloat(e.target.value);
+    const approxMaxH = Math.round(BASE_FLOOR_MM + 37 * state.zScale);
+    document.getElementById('zScaleReadout').textContent = `${state.zScale.toFixed(1)}× (~${approxMaxH} mm)`;
+    document.getElementById('headerZScale').textContent = `• Phóng đại đứng ${state.zScale.toFixed(1)}×`;
+    rebuildTerrainGeometry(); rebuildPropsGeometry(); selectLandmark(state.selectedId, false);
+  });
+
+  const bindToggle = (id, key, rebuild) => document.getElementById(id).addEventListener('change', e => {
+    state[key] = e.target.checked;
+    if (rebuild) rebuildPropsGeometry();
+  });
+  bindToggle('chkArrowsLed', 'showArrowsLed', false);
+  bindToggle('chkAirfield3D', 'showAirfield3D', true);
+  bindToggle('chkArtilleryBunkers', 'showArtilleryBunkers', true);
+  document.getElementById('chkArtilleryFire').addEventListener('change', e => {
+    state.showArtilleryFire = e.target.checked;
+    if (e.target.checked && !state.showArtilleryBunkers) {
+      state.showArtilleryBunkers = true;
+      document.getElementById('chkArtilleryBunkers').checked = true;
+      rebuildPropsGeometry();
+    }
+  });
+  bindToggle('chkScreen35', 'showScreen35', true);
+  bindToggle('chkHistoryExtra', 'showHistoryExtra', true);
+  bindToggle('chkBunkersWire', 'showBunkersWire', true);
+  bindToggle('chkStemProps', 'showStemProps', true);
+  bindToggle('chkLabels', 'showLabels', true);
+  bindToggle('chkGrid', 'showGrid', false);
+  bindToggle('chkDims', 'showDims', false);
+
+  const ALL_LAYER_MAP = [
+    ['chkArrowsLed', 'showArrowsLed', true],
+    ['chkAirfield3D', 'showAirfield3D', true],
+    ['chkArtilleryBunkers', 'showArtilleryBunkers', true],
+    ['chkArtilleryFire', 'showArtilleryFire', false],
+    ['chkScreen35', 'showScreen35', false],
+    ['chkHistoryExtra', 'showHistoryExtra', false],
+    ['chkBunkersWire', 'showBunkersWire', true],
+    ['chkStemProps', 'showStemProps', false],
+    ['chkLabels', 'showLabels', true],
+    ['chkGrid', 'showGrid', false],
+    ['chkDims', 'showDims', true]
+  ];
+  document.getElementById('btnLayersBasic').addEventListener('click', () => {
+    for (const [id, key, defVal] of ALL_LAYER_MAP) {
+      state[key] = defVal;
+      const el = document.getElementById(id);
+      if (el) el.checked = defVal;
+    }
+    rebuildPropsGeometry();
+  });
+  document.getElementById('btnLayersAll').addEventListener('click', () => {
+    for (const [id, key] of ALL_LAYER_MAP) {
+      state[key] = true;
+      const el = document.getElementById(id);
+      if (el) el.checked = true;
+    }
+    rebuildPropsGeometry();
+  });
+  document.getElementById('btnFocusSelected').addEventListener('click', () => selectLandmark(state.selectedId, true));
+
+  buildLandmarkDirectory();
+  rebuildTerrainGeometry();
+  rebuildPropsGeometry();
+  selectLandmark('muongthanh', false);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

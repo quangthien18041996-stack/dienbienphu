@@ -1,0 +1,491 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duyệt Mẫu In 3D — Hầm Đờ Cát &amp; Hầm Tôn Cuốn Bạc (1954)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --background: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #94a3b8;
+      --primary-foreground: #0f172a;
+      --accent: #334155;
+      --link: #38bdf8;
+    }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .canvas-stack { position: relative; width: 100%; height: 100%; overflow: hidden; user-select: none; touch-action: none; }
+    .canvas-stack canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #hudCanvas { pointer-events: none; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] flex flex-col h-screen w-screen overflow-hidden text-sm">
+
+  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-10">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-slate-600 text-amber-300 flex items-center justify-center font-bold text-base shrink-0 shadow-sm">🏛</div>
+      <div class="min-w-0">
+        <div class="font-semibold text-sm leading-tight truncate">Duyệt Mẫu CAD 3D — Hầm Đờ Cát &amp; Hầm Tôn Cuốn Bạc</div>
+        <div id="headerDims" class="text-xs text-[var(--muted-foreground)] font-mono">Hầm Đờ Cát (SCH): 48 × 32 × 19 mm • Vòm tôn 13 sóng nổi 3D</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 flex-wrap text-xs">
+      <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5">
+        <button id="btnSingle" class="px-2.5 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">1 Góc (360°)</button>
+        <button id="btnQuad" class="px-2.5 py-1 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">4 Góc CAD</button>
+      </div>
+      <div class="flex items-center gap-1 flex-wrap">
+        <button data-preset="iso" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Phối cảnh 3/4</button>
+        <button data-preset="top" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Mặt bằng</button>
+        <button data-preset="side" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Mặt bên (Sóng tôn)</button>
+        <button data-preset="front" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Cửa hầm</button>
+        <button id="btnSpin" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">↻ Xoay</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+    <main class="flex-1 relative min-w-0 min-h-0">
+      <div id="viewportContainer" class="canvas-stack cursor-grab active:cursor-grabbing">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+      </div>
+      <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1.5 rounded-md bg-[var(--card)]/90 backdrop-blur border border-[var(--border)] text-xs text-[var(--muted-foreground)] pointer-events-none flex items-center gap-3 shadow-sm flex-wrap">
+        <span><strong class="text-[var(--foreground)]">Kéo trái:</strong> Xoay 360°</span>
+        <span><strong class="text-[var(--foreground)]">Cuộn:</strong> Phóng to/nhỏ</span>
+        <span><strong class="text-[var(--foreground)]">Lưới nền:</strong> 10 × 10 mm</span>
+      </div>
+    </main>
+
+    <aside class="w-72 lg:w-80 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex flex-col min-h-0 overflow-hidden">
+      <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-4">
+
+        <section class="space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">1. Chọn Mẫu Hầm Tôn Cuốn</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button id="btnTypeHQ" class="px-2 py-1.5 rounded border font-medium border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">Hầm Đờ Cát (SCH)</button>
+            <button id="btnTypeMini" class="px-2 py-1.5 rounded border font-medium border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Hầm Vành đai (Nhỏ)</button>
+          </div>
+          <p id="typeDesc" class="text-xs text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded p-2 leading-relaxed">
+            <strong>Hầm Đờ Cát (20×8 m thực tế):</strong> Vòm tôn thép gợn sóng bán trụ, 2 bên hông đắp tường bao cát 3 tầng chống pháo, 2 đầu có cửa xuống hầm và cột cờ Quyết chiến Quyết thắng trên nóc.
+          </p>
+        </section>
+
+        <section class="space-y-1.5 pt-2 border-t border-[var(--border)]">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">2. Kích Thước In 3D</div>
+          <div class="space-y-1 text-xs">
+            <button data-size="saban" class="size-btn w-full text-left px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex justify-between">
+              <span>Cỡ Sa bàn 600×1000 mm</span><span class="font-mono">32 × 22 mm</span>
+            </button>
+            <button data-size="fdm" class="size-btn w-full text-left px-2.5 py-1.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium flex justify-between">
+              <span>Phóng lớn FDM 0.4mm (Khuyên)</span><span class="font-mono">48 × 32 mm</span>
+            </button>
+            <button data-size="display" class="size-btn w-full text-left px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex justify-between">
+              <span>Cỡ Trưng bày 1:72</span><span class="font-mono">68 × 46 mm</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="space-y-2.5 pt-2 border-t border-[var(--border)]">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3. Kiểm Tra Tách Lắp &amp; Vật Liệu</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button id="btnMatColor" class="px-2 py-1.5 rounded border font-medium border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">Màu Bạc &amp; Bao cát</button>
+            <button id="btnMatPla" class="px-2 py-1.5 rounded border font-medium border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Nhựa in PLA (Xám)</button>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <label for="explodeSlider" class="text-[var(--muted-foreground)]">Tách rời 3 phần in (Explode)</label>
+              <span id="explodeVal" class="font-mono font-semibold">0 mm</span>
+            </div>
+            <input id="explodeSlider" type="range" min="0" max="20" step="1" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+            <div class="text-[11px] text-[var(--muted-foreground)]">Tách riêng <strong>Đế bao cát</strong> + <strong>Vòm tôn cuốn bạc</strong> + <strong>Cột cờ đỏ sao vàng</strong> để in 2–3 màu không cần support!</div>
+          </div>
+
+          <div class="space-y-1.5 text-xs pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkBase" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Hiển thị Đế &amp; Tường bao cát 2 bên</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkArch" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Hiển thị Vòm tôn cuốn gợn sóng bạc</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="chkFlag" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Hiển thị Cột cờ Quyết chiến Quyết thắng</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Thông Số In 3D (STL)</div>
+          <div id="printSpecs" class="bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 space-y-1.5 text-xs"></div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  const SIZES = {
+    saban:   { label: 'Sa bàn 600×1000', scale: 0.67 },
+    fdm:     { label: 'FDM 0.4mm chuẩn', scale: 1.00 },
+    display: { label: 'Trưng bày 1:72',  scale: 1.42 }
+  };
+
+  const state = {
+    bunkerType: 'hq', // 'hq' | 'mini'
+    sizeKey: 'fdm',
+    matMode: 'color',
+    viewMode: 'single',
+    explode: 0,
+    showBase: true,
+    showArch: true,
+    showFlag: true,
+    autoSpin: false,
+    cam: { yaw: 0.68, pitch: 0.44, dist: 96, tx: 0, ty: 9, tz: 0 },
+    targetCam: null,
+    isLight: false
+  };
+
+  const PRESETS = {
+    iso:   { yaw: 0.68, pitch: 0.44, dist: 96, tx: 0, ty: 9, tz: 0 },
+    top:   { yaw: 0.0,  pitch: 1.54, dist: 98, tx: 0, ty: 5, tz: 0 },
+    side:  { yaw: 1.57, pitch: 0.14, dist: 88, tx: 0, ty: 9, tz: 0 },
+    front: { yaw: 0.0,  pitch: 0.16, dist: 82, tx: 0, ty: 8, tz: 0 }
+  };
+
+  const QUAD_VIEWS = [
+    { title: '1. Phối cảnh 3/4 (Hầm Đờ Cát)', cam: PRESETS.iso },
+    { title: '2. Mặt bằng từ trên (Top)',     cam: PRESETS.top },
+    { title: '3. Mặt bên (13 sóng tôn cuốn)', cam: PRESETS.side },
+    { title: '4. Chính diện Cửa hầm',         cam: PRESETS.front }
+  ];
+
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1; xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return out;
+  }
+
+  const glCanvas = document.getElementById('glCanvas');
+  const hudCanvas = document.getElementById('hudCanvas');
+  const hudCtx = hudCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) return;
+
+  const VS = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec3 aCol; uniform mat4 uVP; varying vec3 vNorm; varying vec3 vCol;
+    void main() { vNorm = aNorm; vCol = aCol; gl_Position = uVP * vec4(aPos, 1.0); }`;
+  const FS = `precision mediump float; varying vec3 vNorm; varying vec3 vCol; uniform float uPlaMode;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 L1 = normalize(vec3(0.6, 0.9, 0.5));
+      float d1 = max(dot(N, L1), 0.0);
+      float d2 = max(dot(N, normalize(vec3(-0.7, 0.45, -0.6))), 0.0) * 0.30;
+      vec3 V = normalize(vec3(0.25, 0.65, 0.75));
+      float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 32.0) * 0.24;
+      vec3 base = uPlaMode > 0.5 ? vec3(0.76, 0.78, 0.80) : vCol;
+      gl_FragColor = vec4(base * (0.38 + 0.14 * N.y + d1 * 0.64 + d2) + vec3(spec), 1.0);
+    }`;
+  function comp(t, s) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, comp(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const locPos = gl.getAttribLocation(prog, 'aPos'), locNorm = gl.getAttribLocation(prog, 'aNorm'), locCol = gl.getAttribLocation(prog, 'aCol');
+  const uVP = gl.getUniformLocation(prog, 'uVP'), uPlaMode = gl.getUniformLocation(prog, 'uPlaMode');
+
+  const meshBuf = gl.createBuffer(), gridBuf = gl.createBuffer();
+  let meshVertCount = 0, gridVertCount = 0;
+
+  function triNormal(a, b, c) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  }
+  function pushTri(arr, a, b, c, col) {
+    const n = triNormal(a, b, c);
+    arr.push(a[0], a[1], a[2], n[0], n[1], n[2], col[0], col[1], col[2],
+             b[0], b[1], b[2], n[0], n[1], n[2], col[0], col[1], col[2],
+             c[0], c[1], c[2], n[0], n[1], n[2], col[0], col[1], col[2]);
+  }
+  function pushQuad(arr, a, b, c, d, col) { pushTri(arr, a, b, c, col); pushTri(arr, a, c, d, col); }
+  function pushBox(arr, cx, cy, cz, sx, sy, sz, col) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy, y1 = cy + sy, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    pushQuad(arr, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], col);
+    pushQuad(arr, [x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], col);
+    pushQuad(arr, [x0, y1, z1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], col);
+    pushQuad(arr, [x1, y1, z0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], col);
+    pushQuad(arr, [x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], col);
+    pushQuad(arr, [x1, y1, z1], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], col);
+  }
+
+  function rebuildMesh() {
+    const arr = [];
+    const s = SIZES[state.sizeKey].scale;
+    const isHQ = state.bunkerType === 'hq';
+    const L = (isHQ ? 44 : 24) * s;
+    const R = (isHQ ? 11.5 : 8.0) * s;
+    const baseH = 2.6 * s;
+    const earth = [0.46, 0.36, 0.25], bag1 = [0.76, 0.68, 0.50], bag2 = [0.70, 0.62, 0.44];
+    const silver1 = [0.84, 0.87, 0.90], silver2 = [0.64, 0.68, 0.72], darkIn = [0.14, 0.14, 0.15];
+
+    // 1. Flat Printable Base + 3-Tier Staggered Sandbag Side Protection Walls
+    if (state.showBase) {
+      pushBox(arr, 0, 0, 0, R * 2.8, baseH, L + 6 * s, earth);
+      const tiers = isHQ ? 3 : 2;
+      const rows = isHQ ? 7 : 4;
+      const bagL = (L - 2 * s) / rows;
+      for (const side of [-1, 1]) {
+        for (let t = 0; t < tiers; t++) {
+          const bx = side * (R + 2.4 * s - t * 0.4 * s);
+          const by = baseH + t * 2.1 * s;
+          for (let r = 0; r < rows; r++) {
+            const bz = -L / 2 + (r + 0.5) * bagL;
+            pushBox(arr, bx, by, bz, 3.6 * s, 2.0 * s, bagL * 0.92, (r + t) % 2 === 0 ? bag1 : bag2);
+          }
+        }
+      }
+      // Entrance blast-wall portals at both ends (HQ) or front end (mini)
+      const ends = isHQ ? [-1, 1] : [1];
+      for (const e of ends) {
+        pushBox(arr, -R * 0.52, baseH, e * (L / 2 + 1.2 * s), 4.0 * s, 5.2 * s, 2.8 * s, bag1);
+        pushBox(arr,  R * 0.52, baseH, e * (L / 2 + 1.2 * s), 4.0 * s, 5.2 * s, 2.8 * s, bag2);
+      }
+    }
+
+    // 2. Corrugated Silver Quonset Steel Arch (True 3D sinusoidal wave ribs!)
+    if (state.showArch) {
+      const ay = baseH + state.explode * 0.8;
+      const waves = isHQ ? 13 : 7;
+      const zSteps = waves * 4;
+      const aSegs = 20;
+      const rings = [];
+      for (let iz = 0; iz <= zSteps; iz++) {
+        const tz = iz / zSteps;
+        const z = -L / 2 + tz * L;
+        const waveAmp = 0.75 * s * Math.sin(tz * waves * Math.PI * 2);
+        const rCur = R + waveAmp;
+        const ring = [];
+        for (let ia = 0; ia <= aSegs; ia++) {
+          const a = (ia / aSegs) * Math.PI;
+          ring.push([Math.cos(a) * rCur, ay + Math.sin(a) * rCur * 0.88, z]);
+        }
+        rings.push(ring);
+      }
+      for (let iz = 0; iz < zSteps; iz++) {
+        const col = Math.floor(iz / 2) % 2 === 0 ? silver1 : silver2;
+        for (let ia = 0; ia < aSegs; ia++) {
+          pushQuad(arr, rings[iz][ia], rings[iz + 1][ia], rings[iz + 1][ia + 1], rings[iz][ia + 1], col);
+        }
+      }
+      // Front & Rear End Walls with Recessed Doorways
+      for (const idx of [0, zSteps]) {
+        const zEnd = idx === 0 ? -L / 2 : L / 2;
+        const center = [0, ay, zEnd];
+        for (let ia = 0; ia < aSegs; ia++) {
+          if (idx === 0) pushTri(arr, center, rings[0][ia + 1], rings[0][ia], [0.56, 0.58, 0.62]);
+          else pushTri(arr, center, rings[zSteps][ia], rings[zSteps][ia + 1], [0.56, 0.58, 0.62]);
+        }
+        // Dark recessed entrance door frame
+        pushBox(arr, 0, ay, zEnd + (idx === 0 ? -0.4 : 0.4), R * 0.62, R * 0.56, 0.9 * s, darkIn);
+      }
+      // Flat bottom seal of arch (watertight manifold for 3D printing!)
+      pushQuad(arr, [-R, ay, -L / 2], [R, ay, -L / 2], [R, ay, L / 2], [-R, ay, L / 2], [0.35, 0.37, 0.40]);
+    }
+
+    // 3. Removable Victory Flag on Roof (HQ)
+    if (state.showFlag && isHQ) {
+      const fy = baseH + R * 0.92 + state.explode * 1.5;
+      pushBox(arr, 0, fy - 1.0, 0, 1.4 * s, 18 * s, 1.4 * s, [0.92, 0.92, 0.94]);
+      pushBox(arr, 5.4 * s, fy + 10.8 * s, 0, 10 * s, 6.2 * s, 1.0 * s, [0.90, 0.14, 0.14]);
+      pushBox(arr, 5.4 * s, fy + 12.6 * s, 0, 2.8 * s, 2.5 * s, 1.3 * s, [0.98, 0.84, 0.14]);
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+    meshVertCount = arr.length / 9;
+
+    const gArr = [], gCol = state.isLight ? [0.75, 0.78, 0.82] : [0.22, 0.26, 0.32];
+    for (let v = -50; v <= 50; v += 10) {
+      gArr.push(-50, -0.05, v, 0, 1, 0, gCol[0], gCol[1], gCol[2],  50, -0.05, v, 0, 1, 0, gCol[0], gCol[1], gCol[2]);
+      gArr.push(v, -0.05, -50, 0, 1, 0, gCol[0], gCol[1], gCol[2],  v, -0.05, 50, 0, 1, 0, gCol[0], gCol[1], gCol[2]);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gArr), gl.STATIC_DRAW);
+    gridVertCount = gArr.length / 9;
+
+    const dL = Math.round((L + 6 * s)), dW = Math.round(R * 2.8), dH = Math.round(baseH + R * 0.92);
+    document.getElementById('headerDims').textContent =
+      `${isHQ ? 'Hầm Đờ Cát (SCH)' : 'Hầm Tôn Nhỏ'}: ${dL} × ${dW} × ${dH} mm • ${isHQ ? '13' : '7'} sóng tôn nổi 3D`;
+    document.getElementById('printSpecs').innerHTML = `
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Kích thước (D×R×C):</span><span class="font-mono font-semibold">${dL} × ${dW} × ${dH} mm</span></div>
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Số sóng tôn 3D nổi:</span><span class="font-mono font-semibold">${isHQ ? '13 sóng' : '7 sóng'} (Sâu ${(1.5 * s).toFixed(1)} mm)</span></div>
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Hỗ trợ in (Support):</span><span class="font-mono text-emerald-500 font-semibold">0% Support!</span></div>
+      <div class="pt-1.5 border-t border-[var(--border)] text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+        <strong>Mẹo in đẹp:</strong> In phần vòm tôn bằng nhựa <strong>PLA Silk Silver (Bạc ánh kim)</strong> ở layer <code>0.16 mm</code> sẽ lên sóng tôn bóng loáng giống y hầm bảo tàng!
+      </div>
+    `;
+  }
+
+  function getVP(cam, aspect) {
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const ex = cam.tx + cam.dist * cp * Math.sin(cam.yaw), ey = cam.ty + cam.dist * sp, ez = cam.tz + cam.dist * cp * Math.cos(cam.yaw);
+    return mat4Mul(mat4Perspective(40 * Math.PI / 180, aspect, 1, 1200), mat4LookAt([ex, ey, ez], [cam.tx, cam.ty, cam.tz], cam.pitch > 1.48 ? [0, 0, -1] : [0, 1, 0]));
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+
+  function drawViewport(vp, vx, vy, vw, vh, dpr, title) {
+    const glY = glCanvas.height - (vy + vh) * dpr;
+    gl.viewport(vx * dpr, glY, vw * dpr, vh * dpr); gl.scissor(vx * dpr, glY, vw * dpr, vh * dpr);
+    if (state.isLight) gl.clearColor(0.93, 0.95, 0.97, 1); else gl.clearColor(0.09, 0.11, 0.15, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(prog); gl.uniformMatrix4fv(uVP, false, vp);
+    const stride = 9 * 4;
+    gl.uniform1f(uPlaMode, 0.0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0); gl.enableVertexAttribArray(locPos);
+    gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 12); gl.enableVertexAttribArray(locNorm);
+    gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 24); gl.enableVertexAttribArray(locCol);
+    gl.drawArrays(gl.LINES, 0, gridVertCount);
+
+    gl.uniform1f(uPlaMode, state.matMode === 'pla' ? 1.0 : 0.0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 12);
+    gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 24);
+    gl.drawArrays(gl.TRIANGLES, 0, meshVertCount);
+
+    if (title) {
+      hudCtx.save(); hudCtx.beginPath(); hudCtx.rect(vx, vy, vw, vh); hudCtx.clip();
+      hudCtx.font = '600 11px sans-serif';
+      const tw = hudCtx.measureText(title).width;
+      hudCtx.fillStyle = state.isLight ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.86)';
+      roundRect(hudCtx, vx + 8, vy + 8, tw + 14, 21, 4); hudCtx.fill();
+      hudCtx.fillStyle = state.isLight ? '#0f172a' : '#f1f5f9';
+      hudCtx.textBaseline = 'middle'; hudCtx.fillText(title, vx + 15, vy + 18.5);
+      hudCtx.restore();
+    }
+  }
+
+  function render() {
+    if (state.targetCam) {
+      let done = true;
+      for (const k of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) {
+        const d = state.targetCam[k] - state.cam[k];
+        if (Math.abs(d) > 0.002) { state.cam[k] += d * 0.14; done = false; } else state.cam[k] = state.targetCam[k];
+      }
+      if (done) state.targetCam = null;
+    }
+    if (state.autoSpin && state.viewMode === 'single') state.cam.yaw += 0.007;
+
+    const c = document.getElementById('viewportContainer'), w = c.clientWidth, h = c.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (glCanvas.width !== Math.floor(w * dpr) || glCanvas.height !== Math.floor(h * dpr)) {
+      glCanvas.width = Math.floor(w * dpr); glCanvas.height = Math.floor(h * dpr);
+      hudCanvas.width = Math.floor(w * dpr); hudCanvas.height = Math.floor(h * dpr);
+    }
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0); hudCtx.clearRect(0, 0, w, h);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.SCISSOR_TEST);
+
+    if (state.viewMode === 'single') drawViewport(getVP(state.cam, w / Math.max(1, h)), 0, 0, w, h, dpr, null);
+    else {
+      const hw = Math.floor(w / 2), hh = Math.floor(h / 2);
+      const rects = [[0, 0, hw, hh], [hw, 0, w - hw, hh], [0, hh, hw, h - hh], [hw, hh, w - hw, h - hh]];
+      for (let i = 0; i < 4; i++) {
+        const [vx, vy, vw, vh] = rects[i];
+        drawViewport(getVP(i === 0 ? state.cam : QUAD_VIEWS[i].cam, vw / Math.max(1, vh)), vx, vy, vw, vh, dpr, QUAD_VIEWS[i].title);
+      }
+      hudCtx.strokeStyle = 'rgba(148,163,184,0.35)'; hudCtx.lineWidth = 1.5;
+      hudCtx.beginPath(); hudCtx.moveTo(hw, 0); hudCtx.lineTo(hw, h); hudCtx.moveTo(0, hh); hudCtx.lineTo(w, hh); hudCtx.stroke();
+    }
+    requestAnimationFrame(render);
+  }
+
+  const vpEl = document.getElementById('viewportContainer');
+  let drag = false, btn = 0, lx = 0, ly = 0;
+  vpEl.addEventListener('contextmenu', e => e.preventDefault());
+  vpEl.addEventListener('pointerdown', e => { drag = true; btn = e.button; lx = e.clientX; ly = e.clientY; state.targetCam = null; vpEl.setPointerCapture(e.pointerId); });
+  vpEl.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (btn === 2 || e.shiftKey) { state.cam.tx -= dx * 0.1; state.cam.tz -= dy * 0.1; }
+    else { state.cam.yaw -= dx * 0.007; state.cam.pitch = Math.max(0.05, Math.min(1.55, state.cam.pitch + dy * 0.007)); }
+  });
+  vpEl.addEventListener('pointerup', () => { drag = false; });
+  vpEl.addEventListener('wheel', e => { e.preventDefault(); state.targetCam = null; state.cam.dist = Math.max(28, Math.min(260, state.cam.dist * (e.deltaY > 0 ? 1.1 : 0.91))); }, { passive: false });
+
+  const syncTheme = () => { state.isLight = document.documentElement.classList.contains('light'); rebuildMesh(); };
+  syncTheme(); window.addEventListener('themechange', syncTheme);
+
+  const setActive = (el, active) => {
+    el.className = el.className.replace(/border-\[var\(--primary\)\] bg-\[var\(--primary\)\] text-\[var\(--primary-foreground\)\]|border-\[var\(--border\)\] bg-\[var\(--background\)\] hover:bg-\[var\(--accent\)\]/g, '');
+    el.className += active ? ' border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : ' border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]';
+  };
+  document.getElementById('btnSingle').addEventListener('click', () => { state.viewMode = 'single'; });
+  document.getElementById('btnQuad').addEventListener('click', () => { state.viewMode = 'quad'; });
+  document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => { state.autoSpin = false; state.targetCam = { ...PRESETS[b.dataset.preset] }; }));
+  document.getElementById('btnSpin').addEventListener('click', () => { state.autoSpin = !state.autoSpin; state.targetCam = null; });
+  document.getElementById('btnTypeHQ').addEventListener('click', () => {
+    state.bunkerType = 'hq'; setActive(document.getElementById('btnTypeHQ'), true); setActive(document.getElementById('btnTypeMini'), false);
+    document.getElementById('typeDesc').innerHTML = '<strong>Hầm Đờ Cát (20×8 m thực tế):</strong> Vòm tôn thép gợn sóng bán trụ, 2 bên hông đắp tường bao cát 3 tầng chống pháo, 2 đầu có cửa xuống hầm và cột cờ Quyết chiến Quyết thắng trên nóc.';
+    rebuildMesh();
+  });
+  document.getElementById('btnTypeMini').addEventListener('click', () => {
+    state.bunkerType = 'mini'; setActive(document.getElementById('btnTypeMini'), true); setActive(document.getElementById('btnTypeHQ'), false);
+    document.getElementById('typeDesc').innerHTML = '<strong>Hầm Tôn Cuốn Nhỏ (Vành đai):</strong> Phiên bản nhỏ gọn in hàng loạt 8–12 hầm đặt rải quanh khu trung tâm Mường Thanh (Huguette, Claudine) và Hồng Cúm.';
+    rebuildMesh();
+  });
+  document.querySelectorAll('.size-btn').forEach(b => b.addEventListener('click', () => {
+    state.sizeKey = b.dataset.size; document.querySelectorAll('.size-btn').forEach(x => setActive(x, x.dataset.size === state.sizeKey)); rebuildMesh();
+  }));
+  document.getElementById('btnMatColor').addEventListener('click', () => { state.matMode = 'color'; setActive(document.getElementById('btnMatColor'), true); setActive(document.getElementById('btnMatPla'), false); });
+  document.getElementById('btnMatPla').addEventListener('click', () => { state.matMode = 'pla'; setActive(document.getElementById('btnMatPla'), true); setActive(document.getElementById('btnMatColor'), false); });
+  document.getElementById('explodeSlider').addEventListener('input', e => { state.explode = parseFloat(e.target.value); document.getElementById('explodeVal').textContent = `${state.explode} mm`; rebuildMesh(); });
+  document.getElementById('chkBase').addEventListener('change', e => { state.showBase = e.target.checked; rebuildMesh(); });
+  document.getElementById('chkArch').addEventListener('change', e => { state.showArch = e.target.checked; rebuildMesh(); });
+  document.getElementById('chkFlag').addEventListener('change', e => { state.showFlag = e.target.checked; rebuildMesh(); });
+
+  rebuildMesh();
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
+

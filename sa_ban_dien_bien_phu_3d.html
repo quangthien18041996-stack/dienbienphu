@@ -3249,6 +3249,9 @@
   let audioCtx = null;
   let bgmTimer = null;
   let isSpeaking = false;
+  let speechSeq = 0;
+  let speechTimer = null;
+  let activeUtterance = null;
 
   function setAudioStatus(text, speaking) {
     const el = document.getElementById('audioStatusBar');
@@ -3344,32 +3347,49 @@
 
   function speakNarration(phaseKey) {
     if (!audioEnabled) return;
+    // Invalidate any previous utterance/callbacks immediately so cancel()'s async onerror/onend won't restart BGM!
+    const seq = ++speechSeq;
+    if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
     // 1. Immediately stop background music & cancel any previous narration!
     stopSoftMusic();
+    isSpeaking = true;
+    const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)' };
+    setAudioStatus(`🎙 Đang đọc thuyết minh: ${labels[phaseKey] || 'Toàn sa bàn'}...`, true);
+
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const text = NARRATION_SCRIPTS[phaseKey] || NARRATION_SCRIPTS.all;
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.lang = 'vi-VN';
-      utt.rate = 0.98;
-      utt.pitch = 1.0;
-      const voices = window.speechSynthesis.getVoices();
-      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
-      if (viVoice) utt.voice = viVoice;
+      // Short 60ms delay after cancel() prevents Chromium/Edge from dropping the new utterance or tangling events
+      speechTimer = setTimeout(() => {
+        speechTimer = null;
+        if (seq !== speechSeq || !audioEnabled || state.inWelcomeMode) return;
+        // Re-ensure BGM stays paused right before speaking
+        stopSoftMusic();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = 'vi-VN';
+        utt.rate = 0.98;
+        utt.pitch = 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
+        if (viVoice) utt.voice = viVoice;
+        activeUtterance = utt;
 
-      isSpeaking = true;
-      const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)' };
-      setAudioStatus(`🎙 Đang đọc thuyết minh: ${labels[phaseKey] || 'Toàn sa bàn'}...`, true);
-
-      utt.onend = () => {
-        isSpeaking = false;
-        if (audioEnabled) startSoftMusic(); // Auto-resume soft music when narration finishes!
-      };
-      utt.onerror = () => {
-        isSpeaking = false;
-        if (audioEnabled) startSoftMusic();
-      };
-      window.speechSynthesis.speak(utt);
+        utt.onend = () => {
+          if (seq !== speechSeq) return;
+          activeUtterance = null;
+          isSpeaking = false;
+          if (audioEnabled) startSoftMusic(); // Auto-resume soft music when current narration finishes!
+        };
+        utt.onerror = (ev) => {
+          if (seq !== speechSeq) return;
+          if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+          activeUtterance = null;
+          isSpeaking = false;
+          if (audioEnabled) startSoftMusic();
+        };
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utt);
+      }, 60);
     }
   }
 
@@ -3381,6 +3401,9 @@
       btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
       startSoftMusic();
     } else {
+      speechSeq++;
+      if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
+      activeUtterance = null;
       btn.textContent = '🔇 Âm thanh: TẮT';
       btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
       stopSoftMusic();

@@ -1617,6 +1617,7 @@
       label: '✈ C-47 Dakota (Mường Thanh)',
       isC119: false,
       x0: 660, y0: 540, x1: -80, y1: 210, alt: 112, dur: 12.5, off: 0.08,
+      welcomeWin: [31.5, 44.0],
       aaX: 105, aaY: 240, // Cao xạ 37mm Tây Bắc
       drops: [
         { u: 0.42, driftX: 18, driftY: 8,  col: '#f8fafc', crate: '#65a30d' },
@@ -1629,6 +1630,7 @@
       label: '✈ C-119 (2 thân — Khu A1/MT)',
       isC119: true,
       x0: 680, y0: 445, x1: -90, y1: 505, alt: 136, dur: 14.0, off: 0.42,
+      welcomeWin: [19.5, 32.5],
       aaX: 495, aaY: 385, // Trận địa phòng không sườn Đông
       drops: [
         { u: 0.34, driftX: 30, driftY: 12, col: '#ef4444', crate: '#65a30d' }, // Wind-drifted near A1!
@@ -1641,6 +1643,7 @@
       label: '✈ C-47 (Sân bay Hồng Cúm)',
       isC119: false,
       x0: 650, y0: 935, x1: -70, y1: 710, alt: 108, dur: 13.0, off: 0.72,
+      welcomeWin: [44.5, 56.5],
       aaX: 175, aaY: 765, // Cao xạ vòng vây Hồng Cúm
       drops: [
         { u: 0.40, driftX: 18, driftY: 10, col: '#f8fafc', crate: '#65a30d' },
@@ -2719,7 +2722,7 @@
     }
 
     // 4D) French Airlift Bridge 1954 ("Cầu hàng không": straight transit passes dropping supply chutes + 37mm AA Flak)
-    if (state.showAirBridge) {
+    if (state.showAirBridge || (state.inWelcomeMode && welcomeTourSec >= 19.0 && welcomeTourSec <= 58.0)) {
       const sc = compact ? 0.68 : 1.08;
       const airLabelBoxes = [];
       const dropDur = 7.4; // seconds for a parachute to descend from drop altitude to valley floor
@@ -2845,13 +2848,16 @@
       for (let fIdx = 0; fIdx < AIR_FLIGHTS.length; fIdx++) {
         const fl = AIR_FLIGHTS[fIdx];
         const dx = fl.x1 - fl.x0, dy = fl.y1 - fl.y0;
-        const u = ((timeSec / fl.dur) + fl.off) % 1.0;
+        const isWel = state.inWelcomeMode && !state.showAirBridge;
+        const fDur = isWel ? (fl.welcomeWin[1] - fl.welcomeWin[0]) : fl.dur;
+        const u = isWel ? ((welcomeTourSec - fl.welcomeWin[0]) / fDur) : (((timeSec / fl.dur) + fl.off) % 1.0);
+        if (isWel && (u < 0 || u > 1.7)) continue;
 
         // 1. Parachutes released directly behind this aircraft as it passes each drop point uDrop
         for (let dIdx = 0; dIdx < fl.drops.length; dIdx++) {
           const dr = fl.drops[dIdx];
-          const dtSinceDrop = ((u - dr.u + 1.0) % 1.0) * fl.dur;
-          if (dtSinceDrop > dropDur) continue;
+          const dtSinceDrop = isWel ? ((u - dr.u) * fDur) : (((u - dr.u + 1.0) % 1.0) * fDur);
+          if (dtSinceDrop < 0 || dtSinceDrop > dropDur) continue;
           const life = dtSinceDrop / dropDur; // 0 = just popped out of aircraft tail, 1 = landed on ground
           const cAlpha = life < 0.06 ? (life / 0.06) : life > 0.85 ? ((1 - life) / 0.15) : 1.0;
           if (cAlpha <= 0.03) continue;
@@ -2904,7 +2910,7 @@
         // 2. Straight flying plane over the corridor (smooth fade in at East edge, fade out at West exit)
         const px = fl.x0 + dx * u;
         const py = fl.y0 + dy * u;
-        const pAlpha = u < 0.08 ? (u / 0.08) : u > 0.90 ? ((1 - u) / 0.10) : 1.0;
+        const pAlpha = (u < 0 || u > 1) ? 0 : (u < 0.08 ? (u / 0.08) : u > 0.90 ? ((1 - u) / 0.10) : 1.0);
         if (pAlpha > 0.03) {
           drawFlyingPlane(px, py, fl.alt, dx, dy, fl.isC119, fl.label, pAlpha);
         }
@@ -3279,15 +3285,15 @@
     // 1. Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)
     { t: 9.0,  yaw: 0.35,  pitch: 0.60, dist: 565,  tx: 135, ty: 32,  tz: -258, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
     { t: 16.5, yaw: 0.68,  pitch: 0.55, dist: 520,  tx: 128, ty: 32,  tz: -245, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
-    // 2. Zoom sâu Đồi A1 (Hố bộc phá 960kg) & Pháo binh sườn Đông
-    { t: 19.8, yaw: 0.55,  pitch: 0.56, dist: 390,  tx: 112, ty: 26,  tz: 24,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & Pháo binh sườn Đông', extra: ['phao_d1', 'phao_d2'] },
-    { t: 29.5, yaw: 0.88,  pitch: 0.50, dist: 355,  tx: 108, ty: 26,  tz: 25,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & Pháo binh sườn Đông', extra: ['phao_d1', 'phao_d2'] },
-    // 3. Zoom sâu Sân bay Mường Thanh & Hầm Đờ Cát (Trung tâm)
-    { t: 33.0, yaw: -0.68, pitch: 0.52, dist: 335,  tx: -42, ty: 22,  tz: -105, cap: '✈ Cận cảnh Sân bay Mường Thanh, Hầm Đờ Cát & Pháo sườn Tây', extra: ['phao_t', 'phao_cx'] },
-    { t: 42.5, yaw: -0.34, pitch: 0.46, dist: 305,  tx: -34, ty: 22,  tz: -88,  cap: '✈ Cận cảnh Sân bay Mường Thanh, Hầm Đờ Cát & Pháo sườn Tây', extra: ['phao_t', 'phao_cx'] },
-    // 4. Zoom sâu Cụm hầm Hồng Cúm & Sân bay Hồng Cúm (Phân khu Nam)
-    { t: 45.8, yaw: -0.52, pitch: 0.52, dist: 355,  tx: 10,  ty: 20,  tz: 335,  cap: '🛫 Cận cảnh Sân bay Hồng Cúm & Cụm hầm Hồng Cúm (Phân khu Nam)', extra: ['phao_n1', 'phao_n2'] },
-    { t: 54.0, yaw: 0.22,  pitch: 0.46, dist: 320,  tx: 4,   ty: 20,  tz: 342,  cap: '🛫 Cận cảnh Sân bay Hồng Cúm & Cụm hầm Hồng Cúm (Phân khu Nam)', extra: ['phao_n1', 'phao_n2'] },
+    // 2. Zoom sâu Đồi A1 (Hố bộc phá 960kg) + Máy bay C-119 thả dù tiếp tế
+    { t: 19.8, yaw: 0.55,  pitch: 0.50, dist: 465,  tx: 105, ty: 48,  tz: 24,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
+    { t: 29.5, yaw: 0.88,  pitch: 0.45, dist: 435,  tx: 98,  ty: 48,  tz: 22,   cap: '💥 Cận cảnh Đồi A1 (Hố bộc phá 960kg) & C-119 thả dù tiếp tế', extra: ['phao_d1', 'phao_d2'] },
+    // 3. Zoom sâu Sân bay Mường Thanh, Hầm Đờ Cát & C-47 thả dù dưới lưới lửa Cao xạ 37mm
+    { t: 33.0, yaw: -0.64, pitch: 0.48, dist: 445,  tx: -34, ty: 46,  tz: -92,  cap: '✈ Sân bay Mường Thanh, Hầm Đờ Cát • C-47 thả dù & Cao xạ 37mm', extra: ['phao_t', 'phao_cx'] },
+    { t: 42.5, yaw: -0.32, pitch: 0.44, dist: 415,  tx: -26, ty: 46,  tz: -78,  cap: '✈ Sân bay Mường Thanh, Hầm Đờ Cát • C-47 thả dù & Cao xạ 37mm', extra: ['phao_t', 'phao_cx'] },
+    // 4. Zoom sâu Cụm hầm Hồng Cúm & Sân bay Hồng Cúm nhận dù tiếp tế
+    { t: 45.8, yaw: -0.50, pitch: 0.48, dist: 455,  tx: 10,  ty: 44,  tz: 332,  cap: '🪂 Sân bay & Cụm hầm Hồng Cúm — Cầu hàng không tiếp tế cuối chiến dịch', extra: ['phao_n1', 'phao_n2'] },
+    { t: 54.0, yaw: 0.22,  pitch: 0.44, dist: 420,  tx: 4,   ty: 44,  tz: 338,  cap: '🪂 Sân bay & Cụm hầm Hồng Cúm — Cầu hàng không tiếp tế cuối chiến dịch', extra: ['phao_n1', 'phao_n2'] },
     // 5. Kéo máy êm về Toàn cảnh khép vòng lặp 58.4s
     { t: 58.4, yaw: -0.40, pitch: 0.78, dist: 1620, tx: 0,   ty: -18, tz: 60,   cap: '📍 Toàn cảnh Lòng chảo Điện Biên Phủ (600 × 1000 mm)', extra: [] }
   ];

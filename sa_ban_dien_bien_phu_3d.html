@@ -96,15 +96,20 @@
 
       <!-- Welcome Showcase Overlay (full-screen sa bàn + title + single CTA button) -->
       <div id="welcomeOverlay" class="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-between py-4 px-4">
-        <div class="max-w-6xl px-6 py-2.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-amber-400/50 shadow-2xl text-center">
-          <div class="inline-flex items-center gap-2 text-amber-300 text-[11px] font-semibold uppercase tracking-widest mb-0.5">
-            <span>★</span>
-            <span>Di tích Lịch sử Quốc gia Đặc biệt • Tỷ lệ 1:15.000</span>
-            <span>★</span>
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="max-w-6xl px-6 py-2.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-amber-400/50 shadow-2xl text-center">
+            <div class="inline-flex items-center gap-2 text-amber-300 text-[11px] font-semibold uppercase tracking-widest mb-0.5">
+              <span>★</span>
+              <span>Di tích Lịch sử Quốc gia Đặc biệt • Tỷ lệ 1:15.000</span>
+              <span>★</span>
+            </div>
+            <h1 class="text-xs sm:text-base lg:text-lg font-extrabold tracking-wide text-amber-300 drop-shadow whitespace-normal lg:whitespace-nowrap">
+              CHÀO MỪNG ĐẾN HÀNH TRÌNH NGƯỢC DÒNG LỊCH SỬ - SA BÀN SỐ ĐIỆN BIÊN PHỦ
+            </h1>
           </div>
-          <h1 class="text-xs sm:text-base lg:text-lg font-extrabold tracking-wide text-amber-300 drop-shadow whitespace-normal lg:whitespace-nowrap">
-            CHÀO MỪNG ĐẾN HÀNH TRÌNH NGƯỢC DÒNG LỊCH SỬ - SA BÀN SỐ ĐIỆN BIÊN PHỦ
-          </h1>
+          <div id="introSoundHint" class="hidden px-3 py-1 rounded-full bg-slate-900/80 border border-amber-400/40 text-amber-200 text-[11px] font-medium shadow">
+            🔊 Chạm nhẹ bất kỳ đâu để bật âm thanh giới thiệu
+          </div>
         </div>
 
         <button id="btnEnterInteractive" class="pointer-events-auto px-7 py-3 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_28px_rgba(245,158,11,0.55)] border-2 border-amber-200 hover:scale-105 active:scale-95 transition-transform cursor-pointer">
@@ -3096,18 +3101,42 @@
   }
 
   const introAudio = document.getElementById('introAudio');
-  if (introAudio) introAudio.volume = 0.55;
+  if (introAudio) {
+    introAudio.volume = 0.65;
+    introAudio.loop = true;
+    introAudio.addEventListener('ended', () => {
+      if (audioEnabled && state.inWelcomeMode) {
+        introAudio.currentTime = 0;
+        introAudio.play().catch(() => {});
+      }
+    });
+  }
   const bgmAudio = document.getElementById('bgmAudio');
-  if (bgmAudio) bgmAudio.volume = 0.35;
+  if (bgmAudio) { bgmAudio.volume = 0.35; bgmAudio.loop = true; }
 
   function startIntroMusic() {
     if (!audioEnabled || !state.inWelcomeMode || !introAudio) return;
     stopSoftMusic();
-    introAudio.play().catch(() => {});
+    introAudio.loop = true;
+    introAudio.muted = false;
+    const hint = document.getElementById('introSoundHint');
+    const p = introAudio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (hint) hint.classList.add('hidden');
+      }).catch(() => {
+        // Browser blocked unmuted autoplay before first gesture: start muted loop immediately + unmute on first tap/click
+        introAudio.muted = true;
+        introAudio.play().catch(() => {});
+        if (hint && state.inWelcomeMode) hint.classList.remove('hidden');
+      });
+    }
   }
   function stopIntroMusic() {
+    const hint = document.getElementById('introSoundHint');
+    if (hint) hint.classList.add('hidden');
     if (introAudio && !introAudio.paused) introAudio.pause();
-    if (introAudio) introAudio.currentTime = 0;
+    if (introAudio) { introAudio.muted = false; introAudio.currentTime = 0; }
   }
 
   function startSoftMusic() {
@@ -3177,20 +3206,25 @@
     }
   });
 
-  // Auto-start intro music on Welcome Showcase load (and unlock cleanly on first tap/click if browser blocks autoplay)
+  // Continuous loop on Welcome Showcase load + instant unmute on any interaction
   let firstGestureDone = false;
   startIntroMusic();
+  window.addEventListener('pageshow', () => { if (state.inWelcomeMode) startIntroMusic(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.inWelcomeMode && audioEnabled) startIntroMusic();
+  });
   const unlockAudioOnGesture = () => {
     if (!audioEnabled) return;
     if (state.inWelcomeMode) {
-      if (introAudio && introAudio.paused) startIntroMusic();
+      if (introAudio && (introAudio.paused || introAudio.muted)) startIntroMusic();
     } else if (!firstGestureDone && !isSpeaking) {
       firstGestureDone = true;
       startSoftMusic();
     }
   };
-  document.addEventListener('pointerdown', unlockAudioOnGesture);
-  document.addEventListener('keydown', unlockAudioOnGesture, { once: true });
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown']) {
+    document.addEventListener(ev, unlockAudioOnGesture, { passive: true });
+  }
 
   document.querySelectorAll('.phase-btn').forEach(btn => btn.addEventListener('click', () => {
     firstGestureDone = true;

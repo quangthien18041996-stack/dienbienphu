@@ -109,6 +109,9 @@
               <span>★</span>
             </div>
           </div>
+          <div id="welcomeCamCaption" class="px-3.5 py-1 rounded-full bg-slate-950/75 backdrop-blur-sm border border-sky-400/35 text-sky-200 text-[11px] font-medium tracking-wide shadow">
+            📍 Toàn cảnh Lòng chảo Điện Biên Phủ (600 × 1000 mm)
+          </div>
           <div id="introSoundHint" class="hidden px-3 py-1 rounded-full bg-slate-900/80 border border-amber-400/40 text-amber-200 text-[11px] font-medium shadow">
             🔊 Chạm nhẹ bất kỳ đâu để bật âm thanh giới thiệu
           </div>
@@ -2739,7 +2742,7 @@
     if (state.showLabels) {
       hudCtx.font = compact ? '700 8.5px sans-serif' : (state.inWelcomeMode ? '700 9.5px sans-serif' : '700 10px sans-serif');
       const placedBoxes = [];
-      const welcomeKeep = new Set(['doclap', 'himlam', 'bankeo', 'e1', 'd1', 'c1', 'a1', 'hongcum']);
+      const welcomeKeep = new Set(['doclap', 'himlam', 'bankeo', 'e1', 'd1', 'c1', 'a1', 'hongcum', ...welcomeExtraLabels]);
       for (const lm of LANDMARKS) {
         if (lm.type === 'airfield' || lm.type === 'hq') continue; // Muong Thanh HQ shows flag only!
         if (lm.type === 'vn_artillery' && !state.showArtilleryBunkers) continue;
@@ -2992,6 +2995,48 @@
   }
 
   let lastFrameMs = 0, prevTickMs = 0;
+  let welcomeTourSec = 0, lastWelcomeCaption = '';
+  let welcomeExtraLabels = [];
+  const WELCOME_LOOP_SEC = 58.4; // Khớp nhịp vòng lặp 58.4s của nhạc nền giới thiệu
+  const WELCOME_TOUR_KEYS = [
+    { t: 0.0,  yaw: -0.40, pitch: 0.78, dist: 1620, tx: 0,   ty: -18, tz: 60,   cap: '📍 Toàn cảnh Lòng chảo Điện Biên Phủ (600 × 1000 mm)', extra: [] },
+    { t: 8.5,  yaw: -0.08, pitch: 0.72, dist: 1440, tx: 10,  ty: 8,   tz: -10,  cap: '📍 Toàn cảnh Lòng chảo Điện Biên Phủ (600 × 1000 mm)', extra: [] },
+    // Cứ điểm 1 & Pháo 105mm Đông Bắc: Đồi Him Lam (Trận mở màn 13/3/1954)
+    { t: 11.8, yaw: 0.36,  pitch: 0.62, dist: 760,  tx: 145, ty: 32,  tz: -265, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
+    { t: 20.2, yaw: 0.72,  pitch: 0.56, dist: 710,  tx: 140, ty: 32,  tz: -245, cap: '🎯 Cứ điểm Đồi Him Lam & Trận địa Pháo 105mm Đông Bắc (Đợt 1)', extra: ['phao_db1', 'phao_db2', 'phao_tb1'] },
+    // Cứ điểm 2 & Trận địa Pháo sườn Đông: Đồi A1 (Hố bộc phá 960kg)
+    { t: 23.8, yaw: 0.68,  pitch: 0.58, dist: 700,  tx: 135, ty: 30,  tz: 5,    cap: '💥 Cứ điểm Đồi A1 (Hố bộc phá 960kg) & Trận địa Pháo sườn Đông', extra: ['phao_d1', 'phao_d2'] },
+    { t: 33.2, yaw: 0.96,  pitch: 0.54, dist: 675,  tx: 125, ty: 28,  tz: 15,   cap: '💥 Cứ điểm Đồi A1 (Hố bộc phá 960kg) & Trận địa Pháo sườn Đông', extra: ['phao_d1', 'phao_d2'] },
+    // Cứ điểm 3 & Pháo sườn Tây: Trung tâm Mường Thanh (Hầm Đờ Cát, Cầu MT, Sân bay)
+    { t: 37.0, yaw: -0.60, pitch: 0.60, dist: 755,  tx: -35, ty: 24,  tz: -45,  cap: '🏳 Trung tâm Mường Thanh (Hầm Đờ Cát, Sân bay) & Pháo sườn Tây', extra: ['phao_t', 'phao_cx'] },
+    { t: 46.2, yaw: -0.32, pitch: 0.56, dist: 725,  tx: -20, ty: 22,  tz: -30,  cap: '🏳 Trung tâm Mường Thanh (Hầm Đờ Cát, Sân bay) & Pháo sườn Tây', extra: ['phao_t', 'phao_cx'] },
+    // Kéo máy êm về Toàn cảnh khép kín vòng lặp
+    { t: 51.0, yaw: -0.36, pitch: 0.72, dist: 1260, tx: 0,   ty: 5,   tz: 45,   cap: '★ 56 ngày đêm khoét núi, ngủ hầm — Chiến thắng Điện Biên Phủ 1954 ★', extra: ['phao_n1', 'phao_n2'] },
+    { t: 58.4, yaw: -0.40, pitch: 0.78, dist: 1620, tx: 0,   ty: -18, tz: 60,   cap: '📍 Toàn cảnh Lòng chảo Điện Biên Phủ (600 × 1000 mm)', extra: [] }
+  ];
+  function updateWelcomeCameraTour(dt) {
+    welcomeTourSec = (welcomeTourSec + dt) % WELCOME_LOOP_SEC;
+    let k0 = WELCOME_TOUR_KEYS[0], k1 = WELCOME_TOUR_KEYS[1];
+    for (let i = 0; i < WELCOME_TOUR_KEYS.length - 1; i++) {
+      if (welcomeTourSec >= WELCOME_TOUR_KEYS[i].t && welcomeTourSec <= WELCOME_TOUR_KEYS[i + 1].t) {
+        k0 = WELCOME_TOUR_KEYS[i]; k1 = WELCOME_TOUR_KEYS[i + 1]; break;
+      }
+    }
+    const span = Math.max(0.001, k1.t - k0.t);
+    const u = Math.max(0, Math.min(1, (welcomeTourSec - k0.t) / span));
+    const s = 0.5 - 0.5 * Math.cos(Math.PI * u); // smoothstep easing
+    for (const key of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) {
+      state.cam[key] = k0[key] + (k1[key] - k0[key]) * s;
+    }
+    const activeKey = u < 0.5 ? k0 : k1;
+    welcomeExtraLabels = activeKey.extra;
+    if (activeKey.cap !== lastWelcomeCaption) {
+      lastWelcomeCaption = activeKey.cap;
+      const capEl = document.getElementById('welcomeCamCaption');
+      if (capEl) capEl.textContent = activeKey.cap;
+    }
+  }
+
   function render(nowMs) {
     const useGlNow = Boolean(gl && !glContextLost);
     // Allow full 60-120+ FPS when WebGL is active; gently pace CPU loop only if needed
@@ -3000,16 +3045,21 @@
     prevTickMs = nowMs;
     lastFrameMs = nowMs;
     const timeSec = nowMs * 0.001;
-    if (state.targetCam) {
-      let done = true;
-      for (const k of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) {
-        const diff = state.targetCam[k] - state.cam[k];
-        if (Math.abs(diff) > 0.002) { state.cam[k] += diff * 0.14; done = false; }
-        else state.cam[k] = state.targetCam[k];
+    if (state.inWelcomeMode && state.viewMode === 'single') {
+      updateWelcomeCameraTour(dt);
+    } else {
+      welcomeExtraLabels = [];
+      if (state.targetCam) {
+        let done = true;
+        for (const k of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) {
+          const diff = state.targetCam[k] - state.cam[k];
+          if (Math.abs(diff) > 0.002) { state.cam[k] += diff * 0.14; done = false; }
+          else state.cam[k] = state.targetCam[k];
+        }
+        if (done) state.targetCam = null;
       }
-      if (done) state.targetCam = null;
+      if (state.autoRotate && state.viewMode === 'single') state.cam.yaw += dt * 0.16;
     }
-    if (state.autoRotate && state.viewMode === 'single') state.cam.yaw += dt * 0.16;
 
     const { w, h, dpr } = resizeCanvases();
     hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);

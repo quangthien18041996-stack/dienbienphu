@@ -48,8 +48,8 @@
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] flex flex-col h-screen w-screen overflow-hidden text-sm">
 
-  <!-- Top Toolbar -->
-  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-10">
+  <!-- Top Toolbar (hidden during Welcome Showcase) -->
+  <header id="appHeader" class="hidden flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-10">
     <div class="flex items-center gap-2.5 min-w-0">
       <div class="w-7 h-7 rounded-md bg-red-600/90 text-amber-300 flex items-center justify-center font-bold text-base shrink-0 shadow-sm">★</div>
       <div class="min-w-0">
@@ -94,8 +94,26 @@
         <canvas id="hudCanvas"></canvas>
       </div>
 
-      <!-- Bottom-left Controls Hint -->
-      <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1.5 rounded-md bg-[var(--card)]/90 backdrop-blur border border-[var(--border)] text-xs text-[var(--muted-foreground)] pointer-events-none flex items-center gap-3 shadow-sm flex-wrap">
+      <!-- Welcome Showcase Overlay (full-screen sa bàn + title + single CTA button) -->
+      <div id="welcomeOverlay" class="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-between py-4 px-4">
+        <div class="max-w-6xl px-6 py-2.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-amber-400/50 shadow-2xl text-center">
+          <div class="inline-flex items-center gap-2 text-amber-300 text-[11px] font-semibold uppercase tracking-widest mb-0.5">
+            <span>★</span>
+            <span>Di tích Lịch sử Quốc gia Đặc biệt • Tỷ lệ 1:15.000</span>
+            <span>★</span>
+          </div>
+          <h1 class="text-xs sm:text-base lg:text-lg font-extrabold tracking-wide text-amber-300 drop-shadow whitespace-normal lg:whitespace-nowrap">
+            CHÀO MỪNG ĐẾN HÀNH TRÌNH NGƯỢC DÒNG LỊCH SỬ - SA BÀN SỐ ĐIỆN BIÊN PHỦ
+          </h1>
+        </div>
+
+        <button id="btnEnterInteractive" class="pointer-events-auto px-7 py-3 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_28px_rgba(245,158,11,0.55)] border-2 border-amber-200 hover:scale-105 active:scale-95 transition-transform cursor-pointer">
+          TƯƠNG TÁC SA BÀN SỐ
+        </button>
+      </div>
+
+      <!-- Bottom-left Controls Hint (hidden during Welcome Showcase) -->
+      <div id="controlsHint" class="hidden absolute bottom-2.5 left-2.5 px-2.5 py-1.5 rounded-md bg-[var(--card)]/90 backdrop-blur border border-[var(--border)] text-xs text-[var(--muted-foreground)] pointer-events-none items-center gap-3 shadow-sm flex-wrap">
         <span><strong class="text-[var(--foreground)]">Kéo trái:</strong> Xoay 3D</span>
         <span><strong class="text-[var(--foreground)]">Cuộn:</strong> Phóng to/nhỏ</span>
         <span><strong class="text-[var(--foreground)]">Kéo phải / Shift+Kéo:</strong> Dịch chuyển</span>
@@ -103,8 +121,8 @@
       </div>
     </main>
 
-    <!-- Right Control & Inspector Sidebar -->
-    <aside class="w-72 lg:w-80 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex flex-col min-h-0 overflow-hidden">
+    <!-- Right Control & Inspector Sidebar (hidden during Welcome Showcase) -->
+    <aside id="appSidebar" class="hidden w-72 lg:w-80 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex-col min-h-0 overflow-hidden">
       <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3.5">
 
         <!-- Style Mode Switcher -->
@@ -1529,22 +1547,23 @@
     viewMode: 'single',
     phase: 'all',
     zScale: 2.5,
+    inWelcomeMode: true,
     showArrowsLed: true,
     showAirfield3D: true,
     showAirfieldSign: false,
     showArtilleryBunkers: true,
-    showArtilleryFire: false,
-    showScreen35: false,
-    showHistoryExtra: false,
+    showArtilleryFire: true,
+    showScreen35: true,
+    showHistoryExtra: true,
     showBunkersWire: true,
     showStemProps: false,
     showBanner: false,
     showLabels: true,
     showGrid: false,
-    showDims: true,
-    autoRotate: false,
+    showDims: false,
+    autoRotate: Boolean(gl && !glContextLost),
     selectedId: 'muongthanh',
-    cam: { yaw: -0.42, pitch: 0.72, dist: 1120, tx: 0, ty: 24, tz: 0 },
+    cam: { yaw: -0.40, pitch: 0.72, dist: 1260, tx: 0, ty: 12, tz: 20 },
     targetCam: null,
     isLight: false
   };
@@ -2526,8 +2545,8 @@
       });
     }
 
-    // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single mode)
-    if (!compact) {
+    // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single interactive mode)
+    if (!compact && !state.inWelcomeMode) {
       const cx = vx + vw - 34, cy = vy + 36;
       hudCtx.fillStyle = state.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.82)';
       hudCtx.strokeStyle = state.isLight ? 'rgba(100,116,139,0.5)' : 'rgba(148,163,184,0.4)';
@@ -2709,6 +2728,7 @@
 
   viewportEl.addEventListener('contextmenu', e => e.preventDefault());
   viewportEl.addEventListener('pointerdown', e => {
+    if (state.inWelcomeMode) return;
     dragging = true; dragButton = e.button; lastX = downX = e.clientX; lastY = downY = e.clientY;
     state.targetCam = null; viewportEl.setPointerCapture(e.pointerId);
   });
@@ -2745,6 +2765,7 @@
     }
   });
   viewportEl.addEventListener('wheel', e => {
+    if (state.inWelcomeMode) return;
     e.preventDefault(); state.targetCam = null;
     const minD = state.appTab === 'diorama' ? 140 : 30;
     state.cam.dist = Math.max(minD, Math.min(2200, state.cam.dist * (e.deltaY > 0 ? 1.1 : 0.91)));
@@ -3081,6 +3102,29 @@
     rebuildPropsGeometry();
   });
   document.getElementById('btnFocusSelected').addEventListener('click', () => selectLandmark(state.selectedId, true));
+
+  document.getElementById('btnEnterInteractive').addEventListener('click', () => {
+    state.inWelcomeMode = false;
+    state.autoRotate = false;
+    updateAutoRotateBtn();
+    document.getElementById('welcomeOverlay').classList.add('hidden');
+    const hdr = document.getElementById('appHeader');
+    hdr.classList.remove('hidden'); hdr.classList.add('flex');
+    const sb = document.getElementById('appSidebar');
+    sb.classList.remove('hidden'); sb.classList.add('flex');
+    const ch = document.getElementById('controlsHint');
+    ch.classList.remove('hidden'); ch.classList.add('flex');
+    for (const [id, key, defVal] of ALL_LAYER_MAP) {
+      state[key] = defVal;
+      const el = document.getElementById(id);
+      if (el) el.checked = defVal;
+    }
+    rebuildPropsGeometry();
+    state.targetCam = { ...PRESETS.overview };
+    resizeCanvases();
+    firstGestureDone = true;
+    if (audioEnabled && !isSpeaking) startSoftMusic();
+  });
 
   buildLandmarkDirectory();
   rebuildTerrainGeometry();

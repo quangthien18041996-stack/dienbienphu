@@ -1611,20 +1611,43 @@
     airbridge: { yaw: -0.50, pitch: 0.54, dist: 720,  tx: -10, ty: 48, tz: -55 }
   };
 
-  // Pre-allocated 1954 French Airlift Supply Parachutes (dropped over Mường Thanh, A1 & Hồng Cúm)
-  const AIR_PARACHUTES = [
-    { x: 256, y: 375, alt: 108, dur: 6.4, phase: 0.05, driftX: 16, driftY: 8,  col: '#f8fafc', crate: '#65a30d' },
-    { x: 242, y: 425, alt: 112, dur: 6.8, phase: 0.24, driftX: 24, driftY: 12, col: '#ef4444', crate: '#a16207' },
-    { x: 282, y: 465, alt: 115, dur: 6.2, phase: 0.41, driftX: 14, driftY: 6,  col: '#3b82f6', crate: '#4d7c0f' },
-    { x: 325, y: 445, alt: 120, dur: 7.1, phase: 0.58, driftX: 38, driftY: 10, col: '#f8fafc', crate: '#854d0e' }, // Wind drift toward Viet Minh!
-    { x: 382, y: 505, alt: 126, dur: 6.6, phase: 0.72, driftX: 28, driftY: 14, col: '#ef4444', crate: '#65a30d' }, // Drift near A1!
-    { x: 268, y: 340, alt: 114, dur: 6.9, phase: 0.87, driftX: 18, driftY: 10, col: '#3b82f6', crate: '#a16207' },
-    { x: 295, y: 515, alt: 118, dur: 6.5, phase: 0.16, driftX: 22, driftY: 9,  col: '#f8fafc', crate: '#4d7c0f' },
-    { x: 310, y: 395, alt: 124, dur: 7.3, phase: 0.49, driftX: 34, driftY: 12, col: '#ef4444', crate: '#854d0e' },
-    { x: 326, y: 798, alt: 106, dur: 6.4, phase: 0.12, driftX: 14, driftY: 10, col: '#f8fafc', crate: '#65a30d' }, // Hồng Cúm drop
-    { x: 304, y: 848, alt: 110, dur: 6.8, phase: 0.36, driftX: -12, driftY: 8, col: '#3b82f6', crate: '#a16207' },
-    { x: 286, y: 878, alt: 108, dur: 6.7, phase: 0.64, driftX: 20, driftY: 10, col: '#ef4444', crate: '#4d7c0f' },
-    { x: 342, y: 832, alt: 114, dur: 7.0, phase: 0.88, driftX: 26, driftY: 12, col: '#f8fafc', crate: '#854d0e' }
+  // 1954 French Airlift Straight Transit Corridors (entering from Gia Lâm / East, dropping parachutes over DZ, exiting West)
+  const AIR_FLIGHTS = [
+    {
+      label: '✈ C-47 Dakota (Mường Thanh)',
+      isC119: false,
+      x0: 660, y0: 540, x1: -80, y1: 210, alt: 112, dur: 12.5, off: 0.08,
+      aaX: 105, aaY: 240, // Cao xạ 37mm Tây Bắc
+      drops: [
+        { u: 0.42, driftX: 18, driftY: 8,  col: '#f8fafc', crate: '#65a30d' },
+        { u: 0.48, driftX: 24, driftY: 10, col: '#ef4444', crate: '#a16207' },
+        { u: 0.54, driftX: 14, driftY: 6,  col: '#3b82f6', crate: '#4d7c0f' },
+        { u: 0.60, driftX: 22, driftY: 9,  col: '#f8fafc', crate: '#854d0e' }
+      ]
+    },
+    {
+      label: '✈ C-119 (2 thân — Khu A1/MT)',
+      isC119: true,
+      x0: 680, y0: 445, x1: -90, y1: 505, alt: 136, dur: 14.0, off: 0.42,
+      aaX: 495, aaY: 385, // Trận địa phòng không sườn Đông
+      drops: [
+        { u: 0.34, driftX: 30, driftY: 12, col: '#ef4444', crate: '#65a30d' }, // Wind-drifted near A1!
+        { u: 0.41, driftX: 28, driftY: 10, col: '#f8fafc', crate: '#854d0e' },
+        { u: 0.48, driftX: 22, driftY: 8,  col: '#3b82f6', crate: '#a16207' },
+        { u: 0.55, driftX: 18, driftY: 7,  col: '#ef4444', crate: '#4d7c0f' }
+      ]
+    },
+    {
+      label: '✈ C-47 (Sân bay Hồng Cúm)',
+      isC119: false,
+      x0: 650, y0: 935, x1: -70, y1: 710, alt: 108, dur: 13.0, off: 0.72,
+      aaX: 175, aaY: 765, // Cao xạ vòng vây Hồng Cúm
+      drops: [
+        { u: 0.40, driftX: 18, driftY: 10, col: '#f8fafc', crate: '#65a30d' },
+        { u: 0.47, driftX: 22, driftY: 11, col: '#3b82f6', crate: '#a16207' },
+        { u: 0.54, driftX: 16, driftY: 9,  col: '#ef4444', crate: '#4d7c0f' }
+      ]
+    }
   ];
 
   const QUAD_VIEWS = [
@@ -2695,65 +2718,14 @@
       });
     }
 
-    // 4D) French Airlift Bridge 1954 ("Cầu hàng không": C-47 / C-119 + Supply Parachutes + 37mm AA Flak)
+    // 4D) French Airlift Bridge 1954 ("Cầu hàng không": straight transit passes dropping supply chutes + 37mm AA Flak)
     if (state.showAirBridge) {
       const sc = compact ? 0.68 : 1.08;
       const airLabelBoxes = [];
+      const dropDur = 7.4; // seconds for a parachute to descend from drop altitude to valley floor
 
-      // 1. Supply Parachutes drifting down with wind sway over Mường Thanh, A1 & Hồng Cúm
-      for (let i = 0; i < AIR_PARACHUTES.length; i++) {
-        const ch = AIR_PARACHUTES[i];
-        const life = ((timeSec / ch.dur) + ch.phase) % 1.0;
-        const alpha = life < 0.08 ? (life / 0.08) : life > 0.88 ? ((1 - life) / 0.12) : 1.0;
-        if (alpha <= 0.04) continue;
-        const sway = Math.sin(timeSec * 2.6 + i * 1.9) * (4.5 * (1 - life * 0.5));
-        const pxMm = ch.x + ch.driftX * life + sway;
-        const pyMm = ch.y + ch.driftY * life;
-        const groundY = getDisplayY(pxMm, pyMm, state.zScale);
-        const curY = groundY + (ch.alt * (1 - life)) + 2.0;
-
-        // Ground shadow beneath parachute
-        const pSh = projectPoint(vpMat, pxMm - 300, groundY + 1.0, pyMm - 500, vx, vy, vw, vh);
-        if (pSh) {
-          hudCtx.fillStyle = `rgba(15, 23, 42, ${alpha * 0.28})`;
-          hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 4.5 * sc, 2.5 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
-        }
-
-        const pCanopy = projectPoint(vpMat, pxMm - 300, curY + 7, pyMm - 500, vx, vy, vw, vh);
-        const pCrate = projectPoint(vpMat, pxMm - 300, curY, pyMm - 500, vx, vy, vw, vh);
-        if (!pCanopy || !pCrate) continue;
-        const cw = 9.5 * sc;
-
-        // Suspension cords
-        hudCtx.save();
-        hudCtx.globalAlpha = alpha;
-        hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.82)';
-        hudCtx.lineWidth = 0.9 * sc;
-        hudCtx.beginPath();
-        hudCtx.moveTo(pCanopy.x - cw * 0.82, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
-        hudCtx.moveTo(pCanopy.x, pCanopy.y - cw * 0.15); hudCtx.lineTo(pCrate.x, pCrate.y);
-        hudCtx.moveTo(pCanopy.x + cw * 0.82, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
-        hudCtx.stroke();
-
-        // Dome parachute canopy
-        hudCtx.fillStyle = ch.col;
-        hudCtx.strokeStyle = '#1e293b';
-        hudCtx.lineWidth = 1.0 * sc;
-        hudCtx.beginPath();
-        hudCtx.arc(pCanopy.x, pCanopy.y, cw * 0.9, Math.PI, 0, false);
-        hudCtx.closePath();
-        hudCtx.fill(); hudCtx.stroke();
-
-        // Supply pallet / crate hanging below
-        hudCtx.fillStyle = ch.crate;
-        hudCtx.strokeStyle = '#0f172a';
-        hudCtx.fillRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
-        hudCtx.strokeRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
-        hudCtx.restore();
-      }
-
-      // 2. Helper to draw 3D-projected Transport Aircraft (C-47 Dakota or twin-boom C-119 Flying Boxcar)
-      const drawFlyingPlane = (xMm, yMm, altMm, hdgX, hdgZ, isC119, labelTxt) => {
+      // Helper to draw 3D-projected Transport Aircraft (C-47 Dakota or twin-boom C-119 Flying Boxcar)
+      const drawFlyingPlane = (xMm, yMm, altMm, hdgX, hdgZ, isC119, labelTxt, pAlpha) => {
         const gY = getDisplayY(xMm, yMm, state.zScale);
         const wY = gY + altMm;
         const cx = xMm - 300, cz = yMm - 500;
@@ -2762,18 +2734,23 @@
         const rx = -fz, rz = fx;
         const projL = (lx, ly, lz) => projectPoint(vpMat, cx + fx * lx + rx * lz, wY + ly, cz + fz * lx + rz * lz, vx, vy, vw, vh);
 
-        // Ground shadow on valley floor
-        const pSh = projectPoint(vpMat, cx, gY + 1.5, cz, vx, vy, vw, vh);
-        if (pSh) {
-          hudCtx.fillStyle = 'rgba(2, 6, 14, 0.34)';
-          hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 18 * sc, 9 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+        hudCtx.save();
+        hudCtx.globalAlpha = pAlpha;
+
+        // Ground shadow on valley floor (when inside 600x1000 board)
+        if (xMm >= 0 && xMm <= BOARD_W && yMm >= 0 && yMm <= BOARD_L) {
+          const pSh = projectPoint(vpMat, cx, gY + 1.5, cz, vx, vy, vw, vh);
+          if (pSh) {
+            hudCtx.fillStyle = 'rgba(2, 6, 14, 0.34)';
+            hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 18 * sc, 9 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+          }
         }
 
         const pNose = projL(16, 0, 0), pTail = projL(-16, 0.5, 0);
         const pWL = projL(1, 0.5, -21), pWR = projL(1, 0.5, 21);
         const pWLE = projL(-4, 0.5, -21), pWRE = projL(-4, 0.5, 21);
         const pWRootF = projL(4, 0.5, 0), pWRootB = projL(-5, 0.5, 0);
-        if (!pNose || !pTail || !pWL || !pWR || !pWLE || !pWRE || !pWRootF || !pWRootB) return;
+        if (!pNose || !pTail || !pWL || !pWR || !pWLE || !pWRE || !pWRootF || !pWRootB) { hudCtx.restore(); return; }
 
         // Main swept wings
         hudCtx.fillStyle = '#cbd5e1';
@@ -2834,7 +2811,7 @@
           }
         }
 
-        // French Air Force wing roundel badge (blue-white-red dot)
+        // French Air Force wing roundel badge
         const pRnd = projL(-1, 0.7, 13);
         if (pRnd) {
           hudCtx.fillStyle = '#2563eb'; hudCtx.beginPath(); hudCtx.arc(pRnd.x, pRnd.y, 2.3 * sc, 0, Math.PI * 2); hudCtx.fill();
@@ -2861,69 +2838,108 @@
           hudCtx.fillText(labelTxt, bx + bw / 2, by + bh / 2 + 0.5);
           hudCtx.textAlign = 'left';
         }
+        hudCtx.restore();
       };
 
-      // Flight 1: C-47 Dakota sweeping over Mường Thanh airstrip
-      const f1 = (timeSec * 0.11) % 1.0;
-      const f1Ang = f1 * Math.PI * 2;
-      const p1x = 268 + Math.cos(f1Ang) * 58, p1y = 395 + Math.sin(f1Ang) * 165;
-      drawFlyingPlane(p1x, p1y, 110, -Math.sin(f1Ang) * 58, Math.cos(f1Ang) * 165, false, '✈ C-47 Dakota');
+      // Draw each straight airlift pass + its released parachute stick + active 37mm AA interception
+      for (let fIdx = 0; fIdx < AIR_FLIGHTS.length; fIdx++) {
+        const fl = AIR_FLIGHTS[fIdx];
+        const dx = fl.x1 - fl.x0, dy = fl.y1 - fl.y0;
+        const u = ((timeSec / fl.dur) + fl.off) % 1.0;
 
-      // Flight 2: C-119 Flying Boxcar ("Hai thân") crossing East-West over A1 -> Mường Thanh
-      const f2 = (timeSec * 0.085 + 0.35) % 1.0;
-      const p2x = 510 - f2 * 390, p2y = 335 + Math.sin(f2 * Math.PI) * 145;
-      drawFlyingPlane(p2x, p2y, 144, -390, Math.cos(f2 * Math.PI) * Math.PI * 145, true, '✈ C-119 (2 thân)');
+        // 1. Parachutes released directly behind this aircraft as it passes each drop point uDrop
+        for (let dIdx = 0; dIdx < fl.drops.length; dIdx++) {
+          const dr = fl.drops[dIdx];
+          const dtSinceDrop = ((u - dr.u + 1.0) % 1.0) * fl.dur;
+          if (dtSinceDrop > dropDur) continue;
+          const life = dtSinceDrop / dropDur; // 0 = just popped out of aircraft tail, 1 = landed on ground
+          const cAlpha = life < 0.06 ? (life / 0.06) : life > 0.85 ? ((1 - life) / 0.15) : 1.0;
+          if (cAlpha <= 0.03) continue;
 
-      // Flight 3: C-47 Dakota circling South over Hồng Cúm (Isabelle)
-      const f3 = (timeSec * 0.10 + 0.65) % 1.0;
-      const f3Ang = f3 * Math.PI * 2;
-      const p3x = 305 + Math.cos(f3Ang) * 55, p3y = 815 + Math.sin(f3Ang) * 105;
-      drawFlyingPlane(p3x, p3y, 108, -Math.sin(f3Ang) * 55, Math.cos(f3Ang) * 105, false, '✈ C-47 (Hồng Cúm)');
+          const startX = fl.x0 + dx * dr.u;
+          const startY = fl.y0 + dy * dr.u;
+          const sway = Math.sin(timeSec * 2.5 + fIdx * 3.1 + dIdx * 1.7) * (4.0 * Math.sin(life * Math.PI));
+          const pxMm = startX + dr.driftX * life + sway;
+          const pyMm = startY + dr.driftY * life;
+          const groundY = getDisplayY(pxMm, pyMm, state.zScale);
+          const curY = groundY + (fl.alt * (1 - life)) + 2.0;
 
-      // 3. Viet Minh 37mm Anti-Aircraft Tracer Streams & Sky Flak Bursts
-      const aaSites = [
-        { sx: 105, sy: 240, tx: p1x, ty: p1y, alt: 114 }, // Cao xạ 37mm Tây Bắc -> Flight 1
-        { sx: 495, sy: 385, tx: p2x, ty: p2y, alt: 134 }, // Phòng không Đông -> Flight 2 (C-119)
-        { sx: 175, sy: 765, tx: p3x, ty: p3y, alt: 108 }  // Cao xạ Nam -> Flight 3 (Hồng Cúm)
-      ];
-      for (let a = 0; a < aaSites.length; a++) {
-        const site = aaSites[a];
-        const sY = getDisplayY(site.sx, site.sy, state.zScale) + 5;
-        const tY = getDisplayY(site.tx, site.ty, state.zScale) + site.alt;
-        // 3 rapid-fire tracer bursts per battery
-        for (let b = 0; b < 3; b++) {
-          const u = (timeSec * 1.45 + a * 0.37 + b * 0.33) % 1.0;
-          if (u < 0.72) {
-            const p0 = u / 0.72;
-            const pTail = Math.max(0, p0 - 0.16);
-            const wx0 = site.sx + (site.tx - site.sx) * pTail - 300;
-            const wy0 = sY + (tY - sY) * pTail;
-            const wz0 = site.sy + (site.ty - site.sy) * pTail - 500;
-            const wx1 = site.sx + (site.tx - site.sx) * p0 - 300;
-            const wy1 = sY + (tY - sY) * p0;
-            const wz1 = site.sy + (site.ty - site.sy) * p0 - 500;
-            const pt0 = projectPoint(vpMat, wx0, wy0, wz0, vx, vy, vw, vh);
-            const pt1 = projectPoint(vpMat, wx1, wy1, wz1, vx, vy, vw, vh);
-            if (pt0 && pt1) {
-              hudCtx.strokeStyle = 'rgba(249, 115, 22, 0.92)';
-              hudCtx.lineWidth = (compact ? 1.4 : 2.1);
-              hudCtx.beginPath(); hudCtx.moveTo(pt0.x, pt0.y); hudCtx.lineTo(pt1.x, pt1.y); hudCtx.stroke();
-              hudCtx.fillStyle = '#fef08a';
-              hudCtx.beginPath(); hudCtx.arc(pt1.x, pt1.y, 1.8 * sc, 0, Math.PI * 2); hudCtx.fill();
-            }
-          } else {
-            // Sky flak explosion puff near aircraft altitude
-            const e = (u - 0.72) / 0.28;
-            const jx = Math.sin(a * 11 + b * 7 + Math.floor(timeSec * 1.45)) * 18;
-            const jz = Math.cos(a * 13 + b * 5 + Math.floor(timeSec * 1.45)) * 18;
-            const pFlak = projectPoint(vpMat, site.tx + jx - 300, tY + 4, site.ty + jz - 500, vx, vy, vw, vh);
-            if (pFlak) {
-              const rFlak = (7 + e * 12) * sc;
-              hudCtx.fillStyle = `rgba(148, 163, 184, ${(1 - e) * 0.55})`;
-              hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak, 0, Math.PI * 2); hudCtx.fill();
-              if (e < 0.45) {
-                hudCtx.fillStyle = `rgba(251, 146, 60, ${(0.45 - e) * 1.9})`;
-                hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak * 0.48, 0, Math.PI * 2); hudCtx.fill();
+          const pSh = projectPoint(vpMat, pxMm - 300, groundY + 1.0, pyMm - 500, vx, vy, vw, vh);
+          if (pSh) {
+            hudCtx.fillStyle = `rgba(15, 23, 42, ${cAlpha * 0.28})`;
+            hudCtx.beginPath(); hudCtx.ellipse(pSh.x, pSh.y, 4.5 * sc, 2.5 * sc, 0, 0, Math.PI * 2); hudCtx.fill();
+          }
+          const pCanopy = projectPoint(vpMat, pxMm - 300, curY + 7, pyMm - 500, vx, vy, vw, vh);
+          const pCrate = projectPoint(vpMat, pxMm - 300, curY, pyMm - 500, vx, vy, vw, vh);
+          if (!pCanopy || !pCrate) continue;
+          const cw = 9.5 * sc;
+          // Canopy opens smoothly right after leaving aircraft (openScale 0.35 -> 1.0 in first 0.5s)
+          const openS = Math.min(1.0, 0.35 + (dtSinceDrop / 0.5) * 0.65);
+
+          hudCtx.save();
+          hudCtx.globalAlpha = cAlpha;
+          hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+          hudCtx.lineWidth = 0.9 * sc;
+          hudCtx.beginPath();
+          hudCtx.moveTo(pCanopy.x - cw * 0.82 * openS, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
+          hudCtx.moveTo(pCanopy.x, pCanopy.y - cw * 0.15 * openS); hudCtx.lineTo(pCrate.x, pCrate.y);
+          hudCtx.moveTo(pCanopy.x + cw * 0.82 * openS, pCanopy.y); hudCtx.lineTo(pCrate.x, pCrate.y);
+          hudCtx.stroke();
+
+          hudCtx.fillStyle = dr.col;
+          hudCtx.strokeStyle = '#1e293b';
+          hudCtx.lineWidth = 1.0 * sc;
+          hudCtx.beginPath();
+          hudCtx.arc(pCanopy.x, pCanopy.y, cw * 0.9 * openS, Math.PI, 0, false);
+          hudCtx.closePath();
+          hudCtx.fill(); hudCtx.stroke();
+
+          hudCtx.fillStyle = dr.crate;
+          hudCtx.strokeStyle = '#0f172a';
+          hudCtx.fillRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
+          hudCtx.strokeRect(pCrate.x - 3 * sc, pCrate.y - 2 * sc, 6 * sc, 4.5 * sc);
+          hudCtx.restore();
+        }
+
+        // 2. Straight flying plane over the corridor (smooth fade in at East edge, fade out at West exit)
+        const px = fl.x0 + dx * u;
+        const py = fl.y0 + dy * u;
+        const pAlpha = u < 0.08 ? (u / 0.08) : u > 0.90 ? ((1 - u) / 0.10) : 1.0;
+        if (pAlpha > 0.03) {
+          drawFlyingPlane(px, py, fl.alt, dx, dy, fl.isC119, fl.label, pAlpha);
+        }
+
+        // 3. 37mm Anti-Aircraft Tracer Fire & Sky Flak Bursts while plane is crossing the valley
+        if (u > 0.12 && u < 0.86) {
+          const sY = getDisplayY(fl.aaX, fl.aaY, state.zScale) + 5;
+          const tY = getDisplayY(Math.max(0, Math.min(BOARD_W, px)), Math.max(0, Math.min(BOARD_L, py)), state.zScale) + fl.alt;
+          for (let b = 0; b < 3; b++) {
+            const fu = (timeSec * 1.45 + fIdx * 0.37 + b * 0.33) % 1.0;
+            if (fu < 0.72) {
+              const p0 = fu / 0.72;
+              const pTail = Math.max(0, p0 - 0.16);
+              const pt0 = projectPoint(vpMat, fl.aaX + (px - fl.aaX) * pTail - 300, sY + (tY - sY) * pTail, fl.aaY + (py - fl.aaY) * pTail - 500, vx, vy, vw, vh);
+              const pt1 = projectPoint(vpMat, fl.aaX + (px - fl.aaX) * p0 - 300, sY + (tY - sY) * p0, fl.aaY + (py - fl.aaY) * p0 - 500, vx, vy, vw, vh);
+              if (pt0 && pt1) {
+                hudCtx.strokeStyle = 'rgba(249, 115, 22, 0.92)';
+                hudCtx.lineWidth = (compact ? 1.4 : 2.1);
+                hudCtx.beginPath(); hudCtx.moveTo(pt0.x, pt0.y); hudCtx.lineTo(pt1.x, pt1.y); hudCtx.stroke();
+                hudCtx.fillStyle = '#fef08a';
+                hudCtx.beginPath(); hudCtx.arc(pt1.x, pt1.y, 1.8 * sc, 0, Math.PI * 2); hudCtx.fill();
+              }
+            } else {
+              const e = (fu - 0.72) / 0.28;
+              const jx = Math.sin(fIdx * 11 + b * 7 + Math.floor(timeSec * 1.45)) * 18;
+              const jz = Math.cos(fIdx * 13 + b * 5 + Math.floor(timeSec * 1.45)) * 18;
+              const pFlak = projectPoint(vpMat, px + jx - 300, tY + 4, py + jz - 500, vx, vy, vw, vh);
+              if (pFlak) {
+                const rFlak = (7 + e * 12) * sc;
+                hudCtx.fillStyle = `rgba(148, 163, 184, ${(1 - e) * 0.55})`;
+                hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak, 0, Math.PI * 2); hudCtx.fill();
+                if (e < 0.45) {
+                  hudCtx.fillStyle = `rgba(251, 146, 60, ${(0.45 - e) * 1.9})`;
+                  hudCtx.beginPath(); hudCtx.arc(pFlak.x, pFlak.y, rFlak * 0.48, 0, Math.PI * 2); hudCtx.fill();
+                }
               }
             }
           }

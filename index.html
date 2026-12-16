@@ -152,7 +152,7 @@
             <div class="flex items-center gap-1 shrink-0 flex-wrap">
               <button id="btnAudioToggle" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors" title="Tắt/Bật riêng nhạc nền">🎵 Nhạc: BẬT</button>
               <button id="btnVoiceToggle" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white hover:bg-amber-500 transition-colors" title="Tắt/Bật riêng giọng đọc thuyết minh khi bấm nút">🎙 Đọc: BẬT</button>
-              <button id="btnSfxToggle" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-500 transition-colors" title="Tắt/Bật riêng tiếng pháo nổ khi bật hiệu ứng Pháo 351 bắn phá">💥 Pháo: BẬT</button>
+              <button id="btnSfxToggle" class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-500 transition-colors" title="Tắt/Bật riêng tiếng pháo nổ, tiếng máy bay và thả dù">💥 Pháo/MB: BẬT</button>
             </div>
           </div>
           <div id="audioStatusBar" class="text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate">
@@ -3068,19 +3068,38 @@
       };
 
       // Draw each straight airlift pass + its released parachute stick + active 37mm AA interception
+      const allowAirSfx = sfxEnabled && state.showAirBridge && !state.inWelcomeMode && (!compact || titleLabel === QUAD_VIEWS[0].title);
+      const nowAirMs = timeSec * 1000;
+      let maxPlaneProx = 0;
       for (let fIdx = 0; fIdx < AIR_FLIGHTS.length; fIdx++) {
         const fl = AIR_FLIGHTS[fIdx];
         const dx = fl.x1 - fl.x0, dy = fl.y1 - fl.y0;
         const isWel = state.inWelcomeMode && !state.showAirBridge;
         const fDur = isWel ? (fl.welcomeWin[1] - fl.welcomeWin[0]) : fl.dur;
         const u = isWel ? ((welcomeTourSec - fl.welcomeWin[0]) / fDur) : (((timeSec / fl.dur) + fl.off) % 1.0);
+        const passCycle = Math.floor((timeSec / fl.dur) + fl.off);
         if (isWel && (u < 0 || u > 1.7)) continue;
+        if (!isWel && u >= 0.05 && u <= 0.95) {
+          maxPlaneProx = Math.max(maxPlaneProx, Math.sin(((u - 0.05) / 0.90) * Math.PI));
+        }
 
         // 1. Parachutes released directly behind this aircraft as it passes each drop point uDrop
         for (let dIdx = 0; dIdx < fl.drops.length; dIdx++) {
           const dr = fl.drops[dIdx];
           const dtSinceDrop = isWel ? ((u - dr.u) * fDur) : (((u - dr.u + 1.0) % 1.0) * fDur);
           if (dtSinceDrop < 0 || dtSinceDrop > dropDur) continue;
+          if (allowAirSfx && dtSinceDrop < 0.25) {
+            const dropPassId = passCycle - (u < dr.u ? 1 : 0);
+            const dropKey = `${fIdx}:${dIdx}:${dropPassId}`;
+            if (!firedAirDrops.has(dropKey)) {
+              firedAirDrops.add(dropKey);
+              if (firedAirDrops.size > 40) firedAirDrops.clear();
+              if (nowAirMs - lastChuteSfxMs >= 190) {
+                lastChuteSfxMs = nowAirMs;
+                playParachuteDropSound();
+              }
+            }
+          }
           const life = dtSinceDrop / dropDur; // 0 = just popped out of aircraft tail, 1 = landed on ground
           const cAlpha = life < 0.06 ? (life / 0.06) : life > 0.85 ? ((1 - life) / 0.15) : 1.0;
           if (cAlpha <= 0.03) continue;
@@ -3157,6 +3176,10 @@
                 hudCtx.beginPath(); hudCtx.arc(pt1.x, pt1.y, 1.8 * sc, 0, Math.PI * 2); hudCtx.fill();
               }
             } else {
+              if (allowAirSfx && nowAirMs - lastAaSfxMs >= 520) {
+                lastAaSfxMs = nowAirMs;
+                playAaFlakSound();
+              }
               const e = (fu - 0.72) / 0.28;
               const jx = Math.sin(fIdx * 11 + b * 7 + Math.floor(timeSec * 1.45)) * 18;
               const jz = Math.cos(fIdx * 13 + b * 5 + Math.floor(timeSec * 1.45)) * 18;
@@ -3174,6 +3197,9 @@
           }
         }
       }
+      if (allowAirSfx) updatePlaneEngineSound(maxPlaneProx);
+    } else if (planeEngineNode) {
+      updatePlaneEngineSound(0);
     }
 
     // 5) Cartographic Compass (North) & Scale Bar (top-right corner of viewport in single interactive mode)
@@ -3815,6 +3841,9 @@
   const lastLaunchSalvo = new Int32Array(VN_ARTILLERY_LIST.length).fill(-1);
   const lastImpactSalvo = new Int32Array(VN_ARTILLERY_LIST.length).fill(-1);
   let lastLaunchSfxMs = -1000, lastImpactSfxMs = -1000;
+  const firedAirDrops = new Set();
+  let lastChuteSfxMs = -1000, lastAaSfxMs = -1000;
+  let planeEngineNode = null;
 
   function ensureAudioCtx() {
     if (!audioCtx) {
@@ -3872,6 +3901,89 @@
       nGain.gain.exponentialRampToValueAtTime(0.0001, now + (isImpact ? 0.64 : 0.34));
       src.connect(flt); flt.connect(nGain); nGain.connect(ctx.destination);
       src.start(now); src.stop(now + (isImpact ? 0.68 : 0.36));
+    }
+  }
+
+  // Twin-propeller C-47 / C-119 low engine drone that swells as aircraft passes overhead
+  function updatePlaneEngineSound(level) {
+    const targetLevel = (sfxEnabled && state.showAirBridge && !state.inWelcomeMode) ? Math.max(0, Math.min(1, level)) : 0;
+    if (targetLevel <= 0.005) {
+      if (planeEngineNode && audioCtx) {
+        planeEngineNode.gain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.14);
+      }
+      return;
+    }
+    const ctx = ensureAudioCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (!planeEngineNode) {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc1.type = 'sawtooth'; osc1.frequency.setValueAtTime(64, now);
+      osc2.type = 'triangle'; osc2.frequency.setValueAtTime(96.5, now); // gentle twin-prop beat frequency
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(210, now); lp.Q.value = 1.1;
+      gain.gain.setValueAtTime(0.0001, now);
+      osc1.connect(lp); osc2.connect(lp); lp.connect(gain); gain.connect(ctx.destination);
+      osc1.start(now); osc2.start(now);
+      planeEngineNode = { osc1, osc2, lp, gain };
+    }
+    const vol = targetLevel * (isSpeaking ? 0.016 : 0.048);
+    planeEngineNode.gain.gain.setTargetAtTime(vol, now, 0.15);
+  }
+
+  // Crisp airy "FWOOSH-SNAP" sound when a cargo parachute opens behind C-47 / C-119
+  function playParachuteDropSound() {
+    if (!sfxEnabled) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx || ctx.state !== 'running' || !cannonNoiseBuf) return;
+    const now = ctx.currentTime;
+    const volScale = isSpeaking ? 0.35 : 1.0;
+    const src = ctx.createBufferSource();
+    src.buffer = cannonNoiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 1.5;
+    bp.frequency.setValueAtTime(1450, now);
+    bp.frequency.exponentialRampToValueAtTime(320, now + 0.25);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.16 * volScale, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start(now); src.stop(now + 0.30);
+  }
+
+  // Sharper rapid 37mm anti-aircraft flak burst in the sky
+  function playAaFlakSound() {
+    if (!sfxEnabled) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const volScale = isSpeaking ? 0.32 : 1.0;
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.linearRampToValueAtTime(0.055 * volScale, now + 0.005);
+    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    osc.connect(og); og.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.14);
+    if (cannonNoiseBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = cannonNoiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(1550, now);
+      bp.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.11 * volScale, now + 0.004);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      src.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+      src.start(now); src.stop(now + 0.20);
     }
   }
 
@@ -4064,11 +4176,13 @@
     const btn = document.getElementById('btnSfxToggle');
     if (sfxEnabled) {
       ensureAudioCtx();
-      btn.textContent = '💥 Pháo: BẬT';
+      btn.textContent = '💥 Pháo/MB: BẬT';
       btn.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-500 transition-colors';
       if (state.showArtilleryFire && !state.inWelcomeMode) playCannonBoom(false);
+      if (state.showAirBridge && !state.inWelcomeMode) playParachuteDropSound();
     } else {
-      btn.textContent = '🔇 Pháo: TẮT';
+      updatePlaneEngineSound(0);
+      btn.textContent = '🔇 Pháo/MB: TẮT';
       btn.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
     }
   });
@@ -4151,6 +4265,8 @@
   function setAirBridge(on, fromButton) {
     state.showAirBridge = Boolean(on);
     if (state.showAirBridge) {
+      ensureAudioCtx();
+      firedAirDrops.clear();
       let needRebuild = false;
       if (!state.showAirfield3D) {
         state.showAirfield3D = true;

@@ -160,6 +160,7 @@
           </div>
           <audio id="introAudio" src="intro_gioi_thieu.mp3" loop preload="auto"></audio>
           <audio id="bgmAudio" src="0001_chien_thang_dien_bien_nhac_hieu_khong_loi.mp3" loop preload="auto"></audio>
+          <audio id="planeAudio" src="may_bay_tha_hang.mp3" loop preload="auto"></audio>
           <div class="grid grid-cols-2 gap-1.5 text-xs">
             <button data-phase="all" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">1. Toàn sa bàn</button>
             <button data-phase="1" class="phase-btn px-2 py-1.5 rounded border font-medium transition-colors border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] flex items-center justify-center gap-1.5">
@@ -3198,7 +3199,8 @@
         }
       }
       if (allowAirSfx) updatePlaneEngineSound(maxPlaneProx);
-    } else if (planeEngineNode) {
+      else if (planeAudio && !planeAudio.paused) updatePlaneEngineSound(0);
+    } else if (planeAudio && !planeAudio.paused) {
       updatePlaneEngineSound(0);
     }
 
@@ -3843,7 +3845,8 @@
   let lastLaunchSfxMs = -1000, lastImpactSfxMs = -1000;
   const firedAirDrops = new Set();
   let lastChuteSfxMs = -1000, lastAaSfxMs = -1000;
-  let planeEngineNode = null;
+  const planeAudio = document.getElementById('planeAudio');
+  if (planeAudio) { planeAudio.loop = true; planeAudio.volume = 0.45; }
 
   function ensureAudioCtx() {
     if (!audioCtx) {
@@ -3904,33 +3907,19 @@
     }
   }
 
-  // Twin-propeller C-47 / C-119 low engine drone that swells as aircraft passes overhead
+  // Real trimmed aircraft flyby audio (may_bay_tha_hang.mp3) synced to airlift activity & ducked under narration
   function updatePlaneEngineSound(level) {
+    if (!planeAudio) return;
     const targetLevel = (sfxEnabled && state.showAirBridge && !state.inWelcomeMode) ? Math.max(0, Math.min(1, level)) : 0;
     if (targetLevel <= 0.005) {
-      if (planeEngineNode && audioCtx) {
-        planeEngineNode.gain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.14);
+      if (!planeAudio.paused) {
+        planeAudio.pause();
+        planeAudio.currentTime = 0;
       }
       return;
     }
-    const ctx = ensureAudioCtx();
-    if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (!planeEngineNode) {
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const lp = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      osc1.type = 'sawtooth'; osc1.frequency.setValueAtTime(64, now);
-      osc2.type = 'triangle'; osc2.frequency.setValueAtTime(96.5, now); // gentle twin-prop beat frequency
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(210, now); lp.Q.value = 1.1;
-      gain.gain.setValueAtTime(0.0001, now);
-      osc1.connect(lp); osc2.connect(lp); lp.connect(gain); gain.connect(ctx.destination);
-      osc1.start(now); osc2.start(now);
-      planeEngineNode = { osc1, osc2, lp, gain };
-    }
-    const vol = targetLevel * (isSpeaking ? 0.016 : 0.048);
-    planeEngineNode.gain.gain.setTargetAtTime(vol, now, 0.15);
+    planeAudio.volume = Math.max(0.08, Math.min(1.0, (0.28 + 0.72 * targetLevel) * (isSpeaking ? 0.22 : 0.65)));
+    if (planeAudio.paused) planeAudio.play().catch(() => {});
   }
 
   // Crisp airy "FWOOSH-SNAP" sound when a cargo parachute opens behind C-47 / C-119

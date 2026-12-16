@@ -3057,7 +3057,6 @@
 
       // Draw each straight airlift pass + its released parachute stick + active 37mm AA interception
       const allowAirSfx = sfxEnabled && state.showAirBridge && !state.inWelcomeMode && (!compact || titleLabel === QUAD_VIEWS[0].title);
-      const nowAirMs = timeSec * 1000;
       let maxPlaneProx = 0;
       for (let fIdx = 0; fIdx < AIR_FLIGHTS.length; fIdx++) {
         const fl = AIR_FLIGHTS[fIdx];
@@ -3065,7 +3064,6 @@
         const isWel = state.inWelcomeMode && !state.showAirBridge;
         const fDur = isWel ? (fl.welcomeWin[1] - fl.welcomeWin[0]) : fl.dur;
         const u = isWel ? ((welcomeTourSec - fl.welcomeWin[0]) / fDur) : (((timeSec / fl.dur) + fl.off) % 1.0);
-        const passCycle = Math.floor((timeSec / fl.dur) + fl.off);
         if (isWel && (u < 0 || u > 1.7)) continue;
         if (!isWel && u >= 0.05 && u <= 0.95) {
           maxPlaneProx = Math.max(maxPlaneProx, Math.sin(((u - 0.05) / 0.90) * Math.PI));
@@ -3076,18 +3074,6 @@
           const dr = fl.drops[dIdx];
           const dtSinceDrop = isWel ? ((u - dr.u) * fDur) : (((u - dr.u + 1.0) % 1.0) * fDur);
           if (dtSinceDrop < 0 || dtSinceDrop > dropDur) continue;
-          if (allowAirSfx && dtSinceDrop < 0.25) {
-            const dropPassId = passCycle - (u < dr.u ? 1 : 0);
-            const dropKey = `${fIdx}:${dIdx}:${dropPassId}`;
-            if (!firedAirDrops.has(dropKey)) {
-              firedAirDrops.add(dropKey);
-              if (firedAirDrops.size > 40) firedAirDrops.clear();
-              if (nowAirMs - lastChuteSfxMs >= 190) {
-                lastChuteSfxMs = nowAirMs;
-                playParachuteDropSound();
-              }
-            }
-          }
           const life = dtSinceDrop / dropDur; // 0 = just popped out of aircraft tail, 1 = landed on ground
           const cAlpha = life < 0.06 ? (life / 0.06) : life > 0.85 ? ((1 - life) / 0.15) : 1.0;
           if (cAlpha <= 0.03) continue;
@@ -3164,10 +3150,6 @@
                 hudCtx.beginPath(); hudCtx.arc(pt1.x, pt1.y, 1.8 * sc, 0, Math.PI * 2); hudCtx.fill();
               }
             } else {
-              if (allowAirSfx && nowAirMs - lastAaSfxMs >= 520) {
-                lastAaSfxMs = nowAirMs;
-                playAaFlakSound();
-              }
               const e = (fu - 0.72) / 0.28;
               const jx = Math.sin(fIdx * 11 + b * 7 + Math.floor(timeSec * 1.45)) * 18;
               const jz = Math.cos(fIdx * 13 + b * 5 + Math.floor(timeSec * 1.45)) * 18;
@@ -3827,8 +3809,6 @@
   let speechSeq = 0;
   let speechTimer = null;
   let activeUtterance = null;
-  const firedAirDrops = new Set();
-  let lastChuteSfxMs = -1000, lastAaSfxMs = -1000;
   const planeAudio = document.getElementById('planeAudio');
   if (planeAudio) { planeAudio.loop = true; planeAudio.volume = 0.45; }
   const cannonAudio = document.getElementById('cannonAudio');
@@ -3883,60 +3863,6 @@
     }
     planeAudio.volume = Math.max(0.08, Math.min(1.0, (0.28 + 0.72 * targetLevel) * (isSpeaking ? 0.22 : 0.65)));
     if (planeAudio.paused) planeAudio.play().catch(() => {});
-  }
-
-  // Crisp airy "FWOOSH-SNAP" sound when a cargo parachute opens behind C-47 / C-119
-  function playParachuteDropSound() {
-    if (!sfxEnabled) return;
-    const ctx = ensureAudioCtx();
-    if (!ctx || ctx.state !== 'running' || !cannonNoiseBuf) return;
-    const now = ctx.currentTime;
-    const volScale = isSpeaking ? 0.35 : 1.0;
-    const src = ctx.createBufferSource();
-    src.buffer = cannonNoiseBuf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.Q.value = 1.5;
-    bp.frequency.setValueAtTime(1450, now);
-    bp.frequency.exponentialRampToValueAtTime(320, now + 0.25);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.16 * volScale, now + 0.025);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
-    src.start(now); src.stop(now + 0.30);
-  }
-
-  // Sharper rapid 37mm anti-aircraft flak burst in the sky
-  function playAaFlakSound() {
-    if (!sfxEnabled) return;
-    const ctx = ensureAudioCtx();
-    if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    const volScale = isSpeaking ? 0.32 : 1.0;
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
-    og.gain.setValueAtTime(0.0001, now);
-    og.gain.linearRampToValueAtTime(0.055 * volScale, now + 0.005);
-    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-    osc.connect(og); og.connect(ctx.destination);
-    osc.start(now); osc.stop(now + 0.14);
-    if (cannonNoiseBuf) {
-      const src = ctx.createBufferSource();
-      src.buffer = cannonNoiseBuf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.Q.value = 1.2;
-      bp.frequency.setValueAtTime(1550, now);
-      bp.frequency.exponentialRampToValueAtTime(420, now + 0.16);
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0001, now);
-      ng.gain.linearRampToValueAtTime(0.11 * volScale, now + 0.004);
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      src.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
-      src.start(now); src.stop(now + 0.20);
-    }
   }
 
   function setAudioStatus(text, speaking) {
@@ -4131,7 +4057,7 @@
       btn.textContent = '💥 Pháo/MB: BẬT';
       btn.className = 'px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-500 transition-colors';
       updateCannonSound();
-      if (state.showAirBridge && !state.inWelcomeMode) playParachuteDropSound();
+      if (state.showAirBridge && !state.inWelcomeMode) updatePlaneEngineSound(0.5);
     } else {
       updatePlaneEngineSound(0);
       updateCannonSound();
@@ -4212,7 +4138,6 @@
     state.showAirBridge = Boolean(on);
     if (state.showAirBridge) {
       ensureAudioCtx();
-      firedAirDrops.clear();
       let needRebuild = false;
       if (!state.showAirfield3D) {
         state.showAirfield3D = true;

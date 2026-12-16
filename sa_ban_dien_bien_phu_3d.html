@@ -147,9 +147,12 @@
 
         <!-- 3-Phase LED Controller + Live Audio/Narration Bar -->
         <section class="space-y-2 pt-2 border-t border-[var(--border)]">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
             <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">4 Nút Bấm • LED &amp; Thuyết Minh</div>
-            <button id="btnAudioToggle" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors">🔊 Âm thanh: BẬT</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btnAudioToggle" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors" title="Tắt/Bật riêng nhạc nền">🎵 Nhạc: BẬT</button>
+              <button id="btnVoiceToggle" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white hover:bg-amber-500 transition-colors" title="Tắt/Bật riêng giọng đọc thuyết minh khi bấm nút">🎙 Đọc: BẬT</button>
+            </div>
           </div>
           <div id="audioStatusBar" class="text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate">
             🎵 Nhạc nền: Chiến thắng Điện Biên (Không lời)
@@ -3781,7 +3784,8 @@
     airbridge: 'Mô phỏng cầu hàng không Điện Biên Phủ năm 1954. Từ Gia Lâm và Cát Bi, Pháp cùng Mỹ huy động hàng trăm lượt máy bay vận tải C-47 và C-119 thả 150 đến 200 tấn hàng mỗi ngày. Khi sân bay Mường Thanh bị pháo binh và chiến hào ta cắt đứt từ cuối tháng 3, máy bay địch buộc phải bay cao tránh lưới lửa cao xạ 37 milimét, khiến nhiều kiện dù tiếp tế rơi lạc sang trận địa ta và 62 máy bay địch bị bắn rơi, phá hủy.'
   };
 
-  let audioEnabled = true;
+  let bgmEnabled = true;
+  let ttsEnabled = true;
   let audioCtx = null;
   let bgmTimer = null;
   let isSpeaking = false;
@@ -3797,13 +3801,23 @@
       ? 'text-[11px] font-medium px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 truncate'
       : 'text-[11px] font-medium px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 truncate';
   }
+  function refreshIdleAudioStatus() {
+    if (isSpeaking) return;
+    if (bgmEnabled) {
+      setAudioStatus('🎵 Đang phát: Chiến thắng Điện Biên (Không lời)', false);
+    } else if (ttsEnabled) {
+      setAudioStatus('🔇 Nhạc nền: TẮT • 🎙 Giọng đọc: BẬT', false);
+    } else {
+      setAudioStatus('🔇 Đã tắt cả nhạc nền & giọng đọc', false);
+    }
+  }
 
   // Gentle Vietnamese pentatonic ambient melody (C4-D4-E4-G4-A4-C5)
   const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 440.00, 392.00, 329.63, 293.66];
   let noteStep = 0;
 
   function playSoftNote() {
-    if (!audioEnabled || isSpeaking) return;
+    if (!bgmEnabled || isSpeaking) return;
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
@@ -3828,7 +3842,7 @@
     introAudio.volume = 0.88;
     introAudio.loop = true;
     introAudio.addEventListener('ended', () => {
-      if (audioEnabled && state.inWelcomeMode) {
+      if (bgmEnabled && state.inWelcomeMode) {
         introAudio.currentTime = 0;
         introAudio.play().catch(() => {});
       }
@@ -3838,7 +3852,7 @@
   if (bgmAudio) { bgmAudio.volume = 0.35; bgmAudio.loop = true; }
 
   function startIntroMusic() {
-    if (!audioEnabled || !state.inWelcomeMode || !introAudio) return;
+    if (!bgmEnabled || !state.inWelcomeMode || !introAudio) return;
     stopSoftMusic();
     introAudio.loop = true;
     introAudio.muted = false;
@@ -3863,7 +3877,7 @@
   }
 
   function startSoftMusic() {
-    if (!audioEnabled) return;
+    if (!bgmEnabled) { refreshIdleAudioStatus(); return; }
     stopIntroMusic();
     stopSoftMusic();
     isSpeaking = false;
@@ -3882,11 +3896,11 @@
   }
 
   function speakNarration(phaseKey) {
-    if (!audioEnabled) return;
+    if (!ttsEnabled) { refreshIdleAudioStatus(); return; }
     // Invalidate any previous utterance/callbacks immediately so cancel()'s async onerror/onend won't restart BGM!
     const seq = ++speechSeq;
     if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
-    // 1. Immediately stop background music & cancel any previous narration!
+    // 1. Immediately pause background music & cancel any previous narration!
     stopSoftMusic();
     isSpeaking = true;
     const labels = { all: 'Toàn sa bàn', '1': 'Đợt 1 (Đỏ)', '2': 'Đợt 2 (Xanh)', '3': 'Đợt 3 (Vàng)', airbridge: 'Cầu hàng không 1954' };
@@ -3898,7 +3912,7 @@
       // Short 60ms delay after cancel() prevents Chromium/Edge from dropping the new utterance or tangling events
       speechTimer = setTimeout(() => {
         speechTimer = null;
-        if (seq !== speechSeq || !audioEnabled || state.inWelcomeMode) return;
+        if (seq !== speechSeq || !ttsEnabled || state.inWelcomeMode) return;
         // Re-ensure BGM stays paused right before speaking
         stopSoftMusic();
         const utt = new SpeechSynthesisUtterance(text);
@@ -3914,14 +3928,14 @@
           if (seq !== speechSeq) return;
           activeUtterance = null;
           isSpeaking = false;
-          if (audioEnabled) startSoftMusic(); // Auto-resume soft music when current narration finishes!
+          if (bgmEnabled) startSoftMusic(); else refreshIdleAudioStatus();
         };
         utt.onerror = (ev) => {
           if (seq !== speechSeq) return;
           if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
           activeUtterance = null;
           isSpeaking = false;
-          if (audioEnabled) startSoftMusic();
+          if (bgmEnabled) startSoftMusic(); else refreshIdleAudioStatus();
         };
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         window.speechSynthesis.speak(utt);
@@ -3930,35 +3944,49 @@
   }
 
   document.getElementById('btnAudioToggle').addEventListener('click', () => {
-    audioEnabled = !audioEnabled;
+    bgmEnabled = !bgmEnabled;
     const btn = document.getElementById('btnAudioToggle');
-    if (audioEnabled) {
-      btn.textContent = '🔊 Âm thanh: BẬT';
+    if (bgmEnabled) {
+      btn.textContent = '🎵 Nhạc: BẬT';
       btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
-      startSoftMusic();
+      if (!isSpeaking) startSoftMusic();
+    } else {
+      btn.textContent = '🔇 Nhạc: TẮT';
+      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
+      stopSoftMusic();
+      refreshIdleAudioStatus();
+    }
+  });
+
+  document.getElementById('btnVoiceToggle').addEventListener('click', () => {
+    ttsEnabled = !ttsEnabled;
+    const btn = document.getElementById('btnVoiceToggle');
+    if (ttsEnabled) {
+      btn.textContent = '🎙 Đọc: BẬT';
+      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white hover:bg-amber-500 transition-colors';
+      refreshIdleAudioStatus();
     } else {
       speechSeq++;
       if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
       activeUtterance = null;
-      btn.textContent = '🔇 Âm thanh: TẮT';
-      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
-      stopSoftMusic();
       isSpeaking = false;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      setAudioStatus('🔇 Đã tắt nhạc nền & giọng đọc', false);
+      btn.textContent = '🔇 Đọc: TẮT';
+      btn.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors';
+      if (bgmEnabled) startSoftMusic(); else refreshIdleAudioStatus();
     }
   });
 
   // Continuous loop on Welcome Showcase load + instant unmute on any interaction
   let firstGestureDone = false;
   startIntroMusic();
-  window.addEventListener('load', () => { if (state.inWelcomeMode && audioEnabled && (introAudio.paused || introAudio.muted)) startIntroMusic(); });
-  window.addEventListener('pageshow', () => { if (state.inWelcomeMode) startIntroMusic(); });
+  window.addEventListener('load', () => { if (state.inWelcomeMode && bgmEnabled && (introAudio.paused || introAudio.muted)) startIntroMusic(); });
+  window.addEventListener('pageshow', () => { if (state.inWelcomeMode && bgmEnabled) startIntroMusic(); });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.inWelcomeMode && audioEnabled) startIntroMusic();
+    if (!document.hidden && state.inWelcomeMode && bgmEnabled) startIntroMusic();
   });
   const unlockAudioOnGesture = () => {
-    if (!audioEnabled) return;
+    if (!bgmEnabled) return;
     if (state.inWelcomeMode) {
       if (introAudio && (introAudio.paused || introAudio.muted)) startIntroMusic();
     } else if (!firstGestureDone && !isSpeaking) {
@@ -4107,7 +4135,7 @@
     state.targetCam = { ...PRESETS.overview };
     resizeCanvases();
     firstGestureDone = true;
-    if (audioEnabled && !isSpeaking) startSoftMusic();
+    if (bgmEnabled && !isSpeaking) startSoftMusic(); else refreshIdleAudioStatus();
   });
 
   buildLandmarkDirectory();
